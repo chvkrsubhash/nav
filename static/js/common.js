@@ -850,58 +850,120 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Universal Download PDF for all 14 pages
+  // Universal Download PDF for all 14 pages (includes charts, KPIs, info cards & all visible tables)
   const pdfBtn = document.getElementById('globalPdfExportBtn');
   if (pdfBtn) {
     pdfBtn.addEventListener('click', async () => {
-      const titleEl = document.querySelector('.page-title');
-      const title = titleEl ? titleEl.textContent.trim() : document.title;
-      const kpis = [];
-      document.querySelectorAll('.kpi-card').forEach(card => {
-        if (card.offsetParent === null) return;
-        const lbl = card.querySelector('.kpi-label');
-        const val = card.querySelector('.kpi-value');
-        if (lbl && val) kpis.push([lbl.textContent.trim(), val.textContent.trim()]);
-      });
-      const parameters = [];
-      document.querySelectorAll('main select, main input[type="date"], main input[type="number"]').forEach(el => {
-        if (el.offsetParent === null || !el.value) return;
-        const grp = el.closest('[class*="col-"]');
-        const lbl = grp ? grp.querySelector('.form-label') : null;
-        if (lbl) parameters.push([lbl.textContent.trim(), String(el.value)]);
-      });
-      let headers = [];
-      const rows = [];
-      const tbl = Array.from(document.querySelectorAll('main table.table-compact')).find(t => t.offsetParent !== null && t.querySelectorAll('tbody tr').length > 0);
-      if (tbl) {
-        headers = Array.from(tbl.querySelectorAll('thead th')).map(th => th.textContent.trim());
-        tbl.querySelectorAll('tbody tr').forEach((tr, idx) => {
-          if (idx < 80) {
-            rows.push(Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()));
+      const prevHtml = pdfBtn.innerHTML;
+      pdfBtn.disabled = true;
+      pdfBtn.textContent = 'Building PDF...';
+      try {
+        const titleEl = document.querySelector('.page-title');
+        const title = titleEl ? titleEl.textContent.trim() : document.title;
+
+        const kpis = [];
+        document.querySelectorAll('.kpi-card').forEach(card => {
+          if (card.offsetParent === null) return;
+          const lbl = card.querySelector('.kpi-label');
+          const val = card.querySelector('.kpi-value');
+          const sub = card.querySelector('.kpi-sub');
+          if (lbl && val) {
+            const vTxt = sub && sub.textContent.trim() && sub.textContent.trim() !== '—'
+              ? `${val.textContent.trim()} (${sub.textContent.trim()})`
+              : val.textContent.trim();
+            kpis.push([lbl.textContent.trim(), vTxt]);
           }
         });
+
+        const info_items = [];
+        document.querySelectorAll('.info-card').forEach(card => {
+          if (card.offsetParent === null) return;
+          const lbl = card.querySelector('.info-card-label');
+          const val = card.querySelector('.info-card-value, .small');
+          if (lbl && val && val.textContent.trim() && val.textContent.trim() !== '—') {
+            info_items.push([lbl.textContent.trim(), val.textContent.trim()]);
+          }
+        });
+
+        const parameters = [];
+        document.querySelectorAll('main select, main input[type="date"], main input[type="number"]').forEach(el => {
+          if (el.offsetParent === null || !el.value) return;
+          const grp = el.closest('[class*="col-"]');
+          const lbl = grp ? grp.querySelector('.form-label') : null;
+          if (lbl) parameters.push([lbl.textContent.trim(), String(el.value)]);
+        });
+
+        const charts = [];
+        if (typeof echarts !== 'undefined') {
+          const t = ecTheme();
+          document.querySelectorAll('main .chart-box').forEach((el, idx) => {
+            if (el.offsetParent === null) return;
+            const inst = echarts.getInstanceByDom(el);
+            if (!inst) return;
+            const card = el.closest('.analytics-card');
+            const hdr = card ? card.querySelector('.analytics-card-header span') : null;
+            const cTitle = hdr ? hdr.textContent.trim() : `Chart ${idx + 1}`;
+            try {
+              const url = inst.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: t.bg });
+              if (url && url.startsWith('data:image/png')) {
+                charts.push([cTitle, url]);
+              }
+            } catch (e) {}
+          });
+        }
+
+        const tables = [];
+        document.querySelectorAll('main table.table-compact').forEach((t, idx) => {
+          if (t.offsetParent === null) return;
+          const bodyRows = t.querySelectorAll('tbody tr');
+          if (!bodyRows.length) return;
+          const card = t.closest('.analytics-card');
+          const hdr = card ? card.querySelector('.analytics-card-header span') : null;
+          const tTitle = hdr ? hdr.textContent.trim() : `Table ${idx + 1}`;
+          const headers = Array.from(t.querySelectorAll('thead th')).map(th => th.textContent.trim());
+          const rows = [];
+          bodyRows.forEach((tr, rIdx) => {
+            if (rIdx < 80) {
+              rows.push(Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()));
+            }
+          });
+          tables.push({ title: tTitle, headers, rows });
+        });
+
+        const notes = [];
+        document.querySelectorAll('main .alert-info, main .sim-disclaimer').forEach(el => {
+          if (el.offsetParent !== null && el.textContent.trim()) {
+            notes.push(el.textContent.trim().replace(/\s+/g, ' '));
+          }
+        });
+
+        const resp = await fetch('/api/export/page-pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title,
+            subtitle: 'VKR Analysis — Data. Research. Clarity.',
+            parameters: parameters.slice(0, 12),
+            kpis: kpis.slice(0, 20),
+            info_items: info_items.slice(0, 20),
+            charts,
+            tables,
+            notes,
+            pri_warning: document.body.textContent.includes('PRI')
+          })
+        });
+        if (!resp.ok) return;
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'vkr_analysis_report.pdf';
+        a.click();
+        URL.revokeObjectURL(url);
+      } finally {
+        pdfBtn.disabled = false;
+        pdfBtn.innerHTML = prevHtml;
       }
-      const resp = await fetch('/api/export/page-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title,
-          subtitle: 'VKR Analysis — Data. Research. Clarity.',
-          parameters: parameters.slice(0, 10),
-          kpis: kpis.slice(0, 18),
-          headers,
-          rows,
-          pri_warning: document.body.textContent.includes('PRI')
-        })
-      });
-      if (!resp.ok) return;
-      const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'vkr_analysis_report.pdf';
-      a.click();
-      URL.revokeObjectURL(url);
     });
   }
 });

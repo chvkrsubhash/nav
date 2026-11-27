@@ -61,11 +61,22 @@ def create_app() -> Flask:
     def api_export_page_pdf():
         payload = request.get_json(silent=True) or {}
         title = str(payload.get("title") or "Research Report")[:100]
-        subtitle = str(payload.get("subtitle") or "VKR Analysis — Historical Mutual Fund & Market Research")[:200]
+        subtitle = str(payload.get("subtitle") or "VKR Analysis — Data. Research. Clarity.")[:200]
         params = [(str(p[0])[:60], str(p[1])[:160]) for p in (payload.get("parameters") or []) if len(p) >= 2]
         kpis = [(str(k[0])[:60], str(k[1])[:120]) for k in (payload.get("kpis") or []) if len(k) >= 2]
+        info_items = [(str(i[0])[:80], str(i[1])[:400]) for i in (payload.get("info_items") or []) if len(i) >= 2]
+        charts = [(str(c[0])[:100], str(c[1])) for c in (payload.get("charts") or []) if len(c) >= 2][:10]
         headers = [str(h)[:40] for h in (payload.get("headers") or [])[:12]]
         rows = [[str(c)[:50] for c in r[:12]] for r in (payload.get("rows") or [])[:100]]
+        tables = [
+            {
+                "title": str(t.get("title", ""))[:100],
+                "headers": [str(h)[:40] for h in (t.get("headers") or [])[:12]],
+                "rows": [[str(c)[:50] for c in r[:12]] for r in (t.get("rows") or [])[:80]],
+            }
+            for t in (payload.get("tables") or [])[:6]
+        ]
+        notes = [str(n)[:350] for n in (payload.get("notes") or [])[:5]]
         pri_warn = bool(payload.get("pri_warning", False))
         pdf_bytes = build_analytics_pdf(
             title=title,
@@ -74,7 +85,11 @@ def create_app() -> Flask:
             summary_metrics=kpis,
             table_headers=headers,
             table_rows=rows,
+            notes=notes,
             pri_warning=pri_warn,
+            charts=charts,
+            info_items=info_items,
+            tables=tables,
         )
         return Response(
             pdf_bytes,
