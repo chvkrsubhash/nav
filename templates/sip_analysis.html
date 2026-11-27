@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}SIP Performance & Monthly Analysis | NAV Research{% endblock %}
+{% block page_title %}SIP Performance &amp; Monthly Investment Analysis{% endblock %}
+
+{% block content %}
+<div class="analytics-card">
+  <div class="analytics-card-header">
+    <span>Historical Monthly SIP Configuration</span>
+    <span class="small">Uses actual historical adjusted NAV observations</span>
+  </div>
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label">Mutual Fund Scheme</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="sipSchemeInput" placeholder="Search scheme name or code...">
+        <div class="search-results-list" id="sipSchemeResults"></div>
+      </div>
+      <div class="small text-primary mt-1 text-truncate" id="sipSchemeLabel">Not selected</div>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Optional Reference Fund</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="sipRefInput" placeholder="Optional comparison fund...">
+        <div class="search-results-list" id="sipRefResults"></div>
+      </div>
+      <div class="small text-muted mt-1 text-truncate" id="sipRefLabel">None</div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Monthly Inv. (₹)</label>
+      <input type="number" class="form-control form-control-sm font-mono" id="sipAmount" value="5000" min="100">
+    </div>
+    <div class="col-md-1">
+      <label class="form-label">Day (1–31)</label>
+      <input type="number" class="form-control form-control-sm font-mono" id="sipDay" value="1" min="1" max="31">
+    </div>
+    <div class="col-md-1">
+      <label class="form-label">Step-Up %</label>
+      <input type="number" step="0.5" class="form-control form-control-sm font-mono" id="sipStepUp" value="0" min="0">
+    </div>
+
+    <div class="col-md-5 mt-2">
+      <label class="form-label">Duration Preset</label>
+      <div class="dur-seg" id="sipDurBtns">
+        {% for d in ['1Y','2Y','3Y','5Y','7Y','10Y','ALL'] %}
+        <button type="button" class="dur-seg-btn {% if d == '5Y' %}active{% endif %}" data-dur="{{ d }}">{{ d }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-md-2 mt-2">
+      <label class="form-label">Start Date</label>
+      <input type="date" class="form-control form-control-sm font-mono" id="sipStartDate">
+    </div>
+    <div class="col-md-2 mt-2">
+      <label class="form-label">Contrib. End Date</label>
+      <input type="date" class="form-control form-control-sm font-mono" id="sipEndDate">
+    </div>
+    <div class="col-md-2 mt-2">
+      <label class="form-label">Valuation Date</label>
+      <input type="date" class="form-control form-control-sm font-mono" id="sipValDate" value="{{ meta.max_date or '' }}">
+    </div>
+    <div class="col-md-1 mt-2 d-flex gap-1">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="sipRunBtn">Run</button>
+    </div>
+  </div>
+</div>
+
+<div id="sipError" class="alert alert-danger d-none"></div>
+
+<div id="sipResults" class="d-none">
+  <div id="sipAdjNotice" class="alert alert-info py-2 px-3 small d-none">
+    <strong>Simulated Adjusted Units:</strong> Verified corporate-action split adjustments were applied to this scheme's historical NAV series.
+  </div>
+
+  <!-- 14 Summary Cards -->
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Monthly Amount</div><div class="kpi-value" id="skAmt">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Installments</div><div class="kpi-value" id="skCount">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Total Invested</div><div class="kpi-value" id="skInv">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Accumulated Units</div><div class="kpi-value" id="skUnits">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Avg Acquisition NAV</div><div class="kpi-value" id="skAvgNav">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Latest Valuation NAV</div><div class="kpi-value" id="skValNav">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Final Value</div><div class="kpi-value fmt-blue" id="skFinal">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Gain / Loss</div><div class="kpi-value" id="skGain">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Total Return</div><div class="kpi-value" id="skTotRet">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">XIRR (% p.a.)</div><div class="kpi-value" id="skXirr">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Best Installment</div><div class="kpi-value fmt-pos" id="skBest">—</div><div class="kpi-sub" id="skBestSub">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Worst Installment</div><div class="kpi-value fmt-neg" id="skWorst">—</div><div class="kpi-sub" id="skWorstSub">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Contribution Duration</div><div class="kpi-value" id="skContribDur">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Investment Duration</div><div class="kpi-value" id="skInvDur">—</div></div></div>
+  </div>
+
+  <!-- 6 Charts -->
+  <div class="row g-3">
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>1. Total Invested vs Investment Value</span></div><div id="sipValChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>2. Monthly Contribution History</span></div><div id="sipContribChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>3. Cumulative Units Accumulated</span></div><div id="sipUnitsChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>4. Historical Investment Gain / Loss</span></div><div id="sipGainChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>5. Year-Wise Investment Performance</span></div><div id="sipYearlyChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>6. Fund vs Reference Fund SIP</span></div><div id="sipRefChart" class="chart-box"></div></div></div>
+  </div>
+
+  <!-- Historical SIP Consistency Analysis -->
+  <div class="analytics-card">
+    <div class="analytics-card-header"><span>Historical Rolling SIP Consistency Analysis</span><span class="small" id="sipConsSub">—</span></div>
+    <div class="row g-2 mb-3">
+      <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Valid Windows</div><div class="kpi-value" id="scWin">—</div></div></div>
+      <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Min XIRR</div><div class="kpi-value" id="scMin">—</div></div></div>
+      <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Max XIRR</div><div class="kpi-value" id="scMax">—</div></div></div>
+      <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Average XIRR</div><div class="kpi-value" id="scAvg">—</div></div></div>
+      <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Median XIRR</div><div class="kpi-value" id="scMed">—</div></div></div>
+      <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">% Positive Periods</div><div class="kpi-value fmt-pos" id="scPos">—</div></div></div>
+    </div>
+    <div id="sipConsChart" class="chart-box chart-box-sm"></div>
+  </div>
+
+  <!-- Monthly Transaction Table -->
+  <div class="analytics-card">
+    <div class="analytics-card-header flex-wrap gap-2">
+      <span>Monthly Transaction Ledger</span>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-success" id="sipCsvBtn">Export CSV</button>
+        <button type="button" class="btn btn-sm btn-outline-danger" id="sipPdfBtn">Export PDF</button>
+      </div>
+    </div>
+    <div class="table-responsive" style="max-height:420px;">
+      <table class="table table-compact" id="sipTxTable">
+        <thead>
+          <tr>
+            <th class="sortable" data-key="installment">#</th>
+            <th class="sortable" data-key="scheduled_date">Scheduled</th>
+            <th class="sortable" data-key="transaction_date">Tx Date</th>
+            <th class="text-end sortable" data-key="amount">Amount</th>
+            <th class="text-end sortable" data-key="nav">Tx NAV</th>
+            <th class="text-end sortable" data-key="units">Units</th>
+            <th class="text-end sortable" data-key="cumulative_units">Cum. Units</th>
+            <th class="text-end sortable" data-key="cumulative_invested">Cum. Invested</th>
+            <th class="text-end sortable" data-key="investment_value">Value</th>
+            <th class="text-end sortable" data-key="unrealized_gain">Gain/Loss</th>
+          </tr>
+        </thead>
+        <tbody id="sipTxBody"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mt-2">
+      <span class="small text-muted" id="sipPageInfo">—</span>
+      <div class="d-flex gap-1">
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="sipPrevBtn">Prev</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="sipNextBtn">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/sip_analysis.js') }}?v=20261127e"></script>
+{% endblock %}
+

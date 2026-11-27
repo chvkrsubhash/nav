@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}NAV Research — Mutual Fund Analytics{% endblock %}</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- KaTeX (for Financial Formula Library) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+
+  <!-- NAV Research Design System -->
+  <link href="{{ url_for('static', filename='css/styles.css') }}?v=20261127e" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/disclaimer.css') }}?v=20261127e" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/advanced_analytics.css') }}?v=20261127e" rel="stylesheet">
+
+  <!-- Apache ECharts 5 & Plotly -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <!-- Apply theme before first paint -->
+  <script>
+    (function() {
+      var t = localStorage.getItem('navresearch_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- ═══════ SIDEBAR ═══════ -->
+  <aside class="sidebar" id="appSidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-mark">NR</div>
+        <div class="sidebar-logo-text">
+          <div class="sidebar-logo-title">NAV Research</div>
+          <div class="sidebar-logo-sub">Mutual Fund Analytics</div>
+        </div>
+      </div>
+      <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Collapse sidebar">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="sidebar-group-label">Fund Research</div>
+      <a class="sidebar-link {% if active_page == 'compare' %}active{% endif %}" href="{{ url_for('comparison.index') }}" title="Compare Funds">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></svg>
+        <span class="nav-label">Compare Funds</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'peer' %}active{% endif %}" href="{{ url_for('peer.index') }}" title="Peer Analysis">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="nav-label">Peer Analysis</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'heatmap' %}active{% endif %}" href="{{ url_for('heatmap.index') }}" title="Category Heatmap">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+        <span class="nav-label">Category Heatmap</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'individual' %}active{% endif %}" href="{{ url_for('individual.index') }}" title="Individual Fund">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        <span class="nav-label">Individual Fund</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'screener' %}active{% endif %}" href="{{ url_for('screener.index') }}" title="Fund Screener">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        <span class="nav-label">Fund Screener</span>
+      </a>
+
+      <div class="sidebar-group-label">Market Research</div>
+      <a class="sidebar-link {% if active_page == 'market' %}active{% endif %}" href="{{ url_for('market.index') }}" title="Market Overview">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg>
+        <span class="nav-label">Market Overview</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'market_cycles' %}active{% endif %}" href="{{ url_for('market_cycles.index') }}" title="Market Cycles">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span class="nav-label">Market Cycles</span>
+      </a>
+
+      <div class="sidebar-group-label">Advanced Analytics</div>
+      <a class="sidebar-link {% if active_page == 'sip_analysis' %}active{% endif %}" href="{{ url_for('sip_analysis.index') }}" title="SIP Performance">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg>
+        <span class="nav-label">SIP Performance</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'correlation' %}active{% endif %}" href="{{ url_for('correlation.index') }}" title="Fund Correlation">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+        <span class="nav-label">Fund Correlation</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'monthly_seasonality' %}active{% endif %}" href="{{ url_for('monthly_seasonality.index') }}" title="Monthly Seasonality">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-2.93 1.41-1.41M17.66 6.34l1.41-1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 19.07l-1.41-1.41"/></svg>
+        <span class="nav-label">Monthly Seasonality</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'monte_carlo' %}active{% endif %}" href="{{ url_for('monte_carlo.index') }}" title="Monte Carlo Simulation">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 16 4-4 4 4 6-8"/><path d="m7 12 4 2 4-6 6 2"/></svg>
+        <span class="nav-label">Monte Carlo Simulation</span>
+      </a>
+
+      <div class="sidebar-group-label">Investment Tools</div>
+      <a class="sidebar-link {% if active_page == 'calculators' %}active{% endif %}" href="{{ url_for('calculators.index') }}" title="Investment Calculators">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/></svg>
+        <span class="nav-label">Investment Calculators</span>
+      </a>
+
+      <div class="sidebar-group-label">Resources</div>
+      <a class="sidebar-link {% if active_page == 'formula_library' %}active{% endif %}" href="{{ url_for('formula_library.index') }}" title="Financial Formula Library">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span class="nav-label">Financial Formula Library</span>
+      </a>
+      <a class="sidebar-link {% if active_page == 'about' %}active{% endif %}" href="{{ url_for('about.index') }}" title="About & Disclaimer">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span class="nav-label">About &amp; Disclaimer</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- ═══════ MAIN AREA ═══════ -->
+  <div class="main-area" id="mainArea">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="topbar-toggle" id="sidebarToggle" title="Toggle navigation">
+          <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+        </button>
+        <div class="breadcrumb-wrap">
+          <span class="page-title">{% block page_title %}NAV Research{% endblock %}</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        {% if meta and meta.available %}
+          <div class="ds-status">
+            <span class="ds-dot ok"></span>
+            <span>{{ "{:,}".format(meta.total_schemes | int) }} schemes</span>
+          </div>
+          <div class="ds-info d-none d-md-flex align-items-center gap-2" style="font-size:0.7rem; color:var(--text-muted);">
+            <span>{{ meta.min_date }} – {{ meta.max_date }}</span>
+            <span style="color:var(--border-strong);">|</span>
+            <span>Updated {{ meta.last_updated }}</span>
+          </div>
+        {% else %}
+          <div class="ds-status">
+            <span class="ds-dot warn"></span>
+            <span>Awaiting import</span>
+          </div>
+        {% endif %}
+
+        <button class="theme-btn" id="themeToggleBtn" title="Switch theme">
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <span>Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Global Moving Disclaimer Banner -->
+    {% include "components/disclaimer_ticker.html" %}
+
+    <!-- Main Content -->
+    <main class="content-wrap">
+      {% if not meta or not meta.available %}
+        {% if active_page not in ('about', 'calculators', 'formula_library') %}
+        <div class="alert alert-warning d-flex align-items-start gap-3 mb-3" role="alert">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:1px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+          <div>
+            <strong>Dataset not imported.</strong>
+            Run <code style="background:rgba(0,0,0,0.08);padding:1px 5px;border-radius:3px;">python scripts/import_data.py</code> from the project root to import <code style="background:rgba(0,0,0,0.08);padding:1px 5px;border-radius:3px;">amfi_nav_master.csv</code>.
+          </div>
+        </div>
+        {% endif %}
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <div>
+        Informational &amp; educational research only — not investment advice.
+        <a href="#" id="openDisclaimerLink" class="ms-1">View full disclaimer</a>
+      </div>
+      <div>v{{ app_version }} &nbsp;·&nbsp; Illustrative risk-free rate: 6.00% p.a.</div>
+    </footer>
+  </div><!-- end main-area -->
+</div><!-- end app-shell -->
+
+<!-- ═══════ DISCLAIMER MODAL ═══════ -->
+<div class="modal fade" id="disclaimerModal" tabindex="-1" aria-labelledby="disclaimerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="disclaimerModalLabel">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:7px;vertical-align:-2px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          Important Financial Research and Investment Risk Disclaimer
+        </h5>
+      </div>
+      <div class="modal-body">
+        <p>NAV Research is an independent financial research and educational platform. It does not provide investment advice, personalized recommendations, brokerage services or mutual fund distribution services.</p>
+        <p>The platform presents historical mutual fund and market information obtained from third-party data sources. Information may be incomplete, delayed or inaccurate.</p>
+        <p>Historical performance does not guarantee future returns. Mutual fund investments are subject to market risks. Read all scheme-related documents carefully.</p>
+        <p>Market index comparisons may use Price Return Indices rather than Total Return Indices. Such comparisons have limitations.</p>
+        <p>NAV Research attempts to update its datasets daily, subject to source availability, publication schedules, access permissions and successful data validation. Information is not provided in real time. Different datasets may have different reporting dates. Users should verify the latest available information independently.</p>
+        <p class="mb-0">Users should independently verify financial information and consult a SEBI-registered investment adviser where appropriate before making investment decisions.</p>
+      </div>
+      <div class="modal-footer justify-content-between align-items-center">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="disclaimerCheckbox">
+          <label class="form-check-label" for="disclaimerCheckbox" style="font-size:0.8rem;font-weight:600;">
+            I have read and understood the disclaimer.
+          </label>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm px-4" id="disclaimerContinueBtn" disabled>
+          Acknowledge and Continue
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/common.js') }}?v=20261127e"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

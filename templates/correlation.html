@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Fund Correlation Matrix | NAV Research{% endblock %}
+{% block page_title %}Fund Correlation Matrix{% endblock %}
+
+{% block content %}
+<div class="alert alert-info py-2 px-3 small mb-3">
+  <strong>Statistical Note:</strong> Correlations are calculated strictly on aligned periodic returns without forward-filling missing NAVs. Correlation does not imply causation or guarantee future diversification.
+</div>
+
+<div class="analytics-card">
+  <div class="analytics-card-header">
+    <span>Select 2–7 Funds &amp; Correlation Parameters</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="corrClearBtn">Clear</button>
+  </div>
+  <div class="row g-2">
+    <div class="col-md-6">
+      <label class="form-label">Add Mutual Fund Scheme (2 to 7)</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="corrFundInput" placeholder="Search scheme name or code...">
+        <div class="search-results-list" id="corrFundResults"></div>
+      </div>
+      <div id="corrChips" class="mt-2"></div>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">Optional Reference Fund</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="corrRefInput" placeholder="Optional reference fund...">
+        <div class="search-results-list" id="corrRefResults"></div>
+      </div>
+      <div id="corrRefChip" class="mt-2"></div>
+    </div>
+  </div>
+  <hr class="my-2">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label">Duration</label>
+      <div class="dur-seg" id="corrDurBtns">
+        {% for d in ['1M','3M','6M','1Y','2Y','3Y','5Y','10Y','ALL','CUSTOM'] %}
+        <button type="button" class="dur-seg-btn {% if d == '3Y' %}active{% endif %}" data-dur="{{ d }}">{{ d }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-md-2 corr-custom d-none">
+      <label class="form-label">Start Date</label>
+      <input type="date" class="form-control form-control-sm" id="corrStart">
+    </div>
+    <div class="col-md-2 corr-custom d-none">
+      <label class="form-label">End Date</label>
+      <input type="date" class="form-control form-control-sm" id="corrEnd">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Frequency</label>
+      <select class="form-select form-select-sm" id="corrFreq">
+        <option value="daily" selected>Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="monthly">Monthly</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Method</label>
+      <select class="form-select form-select-sm" id="corrMethod">
+        <option value="pearson" selected>Pearson</option>
+        <option value="spearman">Spearman</option>
+      </select>
+    </div>
+    <div class="col-md-2 ms-auto">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="corrRunBtn">Compute Matrix</button>
+    </div>
+  </div>
+</div>
+
+<div id="corrError" class="alert alert-danger d-none"></div>
+
+<div id="corrResults" class="d-none">
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Selected Funds</div><div class="kpi-value" id="ckCount">—</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Avg Pairwise Corr.</div><div class="kpi-value" id="ckAvg">—</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Highest Pair</div><div class="kpi-value fmt-pos" id="ckHigh">—</div><div class="kpi-sub text-truncate" id="ckHighSub">—</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Lowest Pair</div><div class="kpi-value fmt-neg" id="ckLow">—</div><div class="kpi-sub text-truncate" id="ckLowSub">—</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Strong Pos / Neg</div><div class="kpi-value" id="ckCounts">—</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-card"><div class="kpi-label">Common Coverage</div><div class="kpi-value" style="font-size:0.85rem;" id="ckCov">—</div></div></div>
+  </div>
+
+  <!-- Interactive Correlation Matrix -->
+  <div class="analytics-card">
+    <div class="analytics-card-header">
+      <span>Interactive Correlation Matrix (−1.00 to +1.00)</span>
+      <span class="small">Custom analytical convention · Self-correlations excluded from averages</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-compact" id="corrMatrixTable">
+        <thead id="corrMatrixHead"></thead>
+        <tbody id="corrMatrixBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header flex-wrap gap-2">
+          <span>Pairwise Return Scatter</span>
+          <div class="d-flex gap-1">
+            <select class="form-select form-select-sm" id="pairSelA" style="width:140px;"></select>
+            <select class="form-select form-select-sm" id="pairSelB" style="width:140px;"></select>
+          </div>
+        </div>
+        <div id="corrScatterChart" class="chart-box"></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>Rolling Correlation</span><span class="small" id="corrRollSub">—</span></div>
+        <div id="corrRollChart" class="chart-box"></div>
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>Normalized ₹10,000 Growth Comparison (Common Dates)</span></div>
+        <div id="corrGrowthChart" class="chart-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="analytics-card">
+    <div class="analytics-card-header"><span>Pairwise Correlation Summary Table</span></div>
+    <div class="table-responsive">
+      <table class="table table-compact">
+        <thead>
+          <tr><th>Fund A</th><th>Fund B</th><th class="text-end">Correlation</th><th>Interpretation</th><th class="text-end">Paired Obs.</th><th>Period</th></tr>
+        </thead>
+        <tbody id="corrPairBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/correlation.js') }}?v=20261127e"></script>
+{% endblock %}
+

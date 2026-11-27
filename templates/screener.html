@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}Fund Explorer & Screener | MF Analytics{% endblock %}
+{% block page_title %}05. Fund Explorer &amp; Screener{% endblock %}
+
+{% block content %}
+<div class="analytics-card">
+  <div class="analytics-card-header">
+    <span>Filter Historical Mutual Fund Schemes</span>
+    <div>
+      <button type="button" class="btn btn-sm btn-outline-success" id="exportCsvBtn">Export CSV</button>
+    </div>
+  </div>
+  <div class="row g-2">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Scheme Name / Code</label>
+      <input type="text" class="form-control form-control-sm" id="scrQ" placeholder="Search name or code...">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Plan Type</label>
+      <select class="form-select form-select-sm" id="scrPlan">
+        <option value="">All</option>
+        <option value="Direct">Direct</option>
+        <option value="Regular">Regular</option>
+        <option value="Unknown">Unknown</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Option</label>
+      <select class="form-select form-select-sm" id="scrOption">
+        <option value="">All</option>
+        <option value="Growth">Growth</option>
+        <option value="IDCW">IDCW</option>
+        <option value="Unknown">Unknown</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Ref. Category</label>
+      <select class="form-select form-select-sm" id="scrCat">
+        <option value="">All</option>
+        {% for c in categories %}
+        <option value="{{ c }}">{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label small fw-semibold">Min Yrs</label>
+      <input type="number" step="0.5" class="form-control form-control-sm" id="scrMinHist" placeholder="1">
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      <div class="form-check mb-1">
+        <input class="form-check-input" type="checkbox" id="scrActiveOnly" checked>
+        <label class="form-check-label small" for="scrActiveOnly">Exclude Stale (&gt;90d)</label>
+      </div>
+    </div>
+
+    <div class="col-md-2"><label class="form-label small">Min 1Y Ret (%)</label><input type="number" class="form-control form-control-sm" id="scrMinRet1y"></div>
+    <div class="col-md-2"><label class="form-label small">Min 3Y CAGR (%)</label><input type="number" class="form-control form-control-sm" id="scrMinCagr3y"></div>
+    <div class="col-md-2"><label class="form-label small">Max Vol (%)</label><input type="number" class="form-control form-control-sm" id="scrMaxVol"></div>
+    <div class="col-md-2"><label class="form-label small">Min MDD (% e.g. -20)</label><input type="number" class="form-control form-control-sm" id="scrMinMdd"></div>
+    <div class="col-md-2"><label class="form-label small">Sort By</label>
+      <select class="form-select form-select-sm" id="scrSort">
+        <option value="ret_1y">1Y Return</option>
+        <option value="cagr_3y">3Y CAGR</option>
+        <option value="cagr_5y">5Y CAGR</option>
+        <option value="cagr_10y">10Y CAGR</option>
+        <option value="ann_volatility">Volatility</option>
+        <option value="max_drawdown">Max Drawdown</option>
+        <option value="history_years">History (Yrs)</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex align-items-end gap-1">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="scrApplyBtn">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="row g-2 mb-3">
+  <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">Total Historical Scheme Codes</div><div class="kpi-value" id="scrTotalAll">-</div></div></div>
+  <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">Matching Schemes</div><div class="kpi-value fmt-blue" id="scrMatched">-</div></div></div>
+  <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">Avg 3Y CAGR (Matched)</div><div class="kpi-value" id="scrAvgCagr">-</div></div></div>
+  <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">1Y Positive Return Rate</div><div class="kpi-value" id="scrPosRate">-</div></div></div>
+</div>
+
+<div class="analytics-card">
+  <div class="analytics-card-header">
+    <span>Screener Results</span>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm btn-outline-secondary" id="prevPageBtn">&laquo; Prev</button>
+      <span class="small" id="pageIndicator">Page 1</span>
+      <button class="btn btn-sm btn-outline-secondary" id="nextPageBtn">Next &raquo;</button>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-bordered table-hover table-compact">
+      <thead>
+        <tr>
+          <th>Scheme Name</th>
+          <th>Code</th>
+          <th>Fund House</th>
+          <th>Plan</th>
+          <th>Option</th>
+          <th class="text-end">Latest NAV</th>
+          <th>NAV Date</th>
+          <th class="text-end">1M</th>
+          <th class="text-end">3M</th>
+          <th class="text-end">6M</th>
+          <th class="text-end">1Y</th>
+          <th class="text-end">3Y CAGR</th>
+          <th class="text-end">5Y CAGR</th>
+          <th class="text-end">10Y CAGR</th>
+          <th class="text-end">Vol.</th>
+          <th class="text-end">Max DD</th>
+          <th class="text-end">Yrs</th>
+        </tr>
+      </thead>
+      <tbody id="scrTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="analytics-card">
+      <div class="analytics-card-header"><span>Historical Return Ranking (Current Page Top 15)</span></div>
+      <div id="scrBarChart" class="chart-box"></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="analytics-card">
+      <div class="analytics-card-header"><span>Risk-Return Scatter (Volatility vs 3Y CAGR)</span></div>
+      <div id="scrScatterChart" class="chart-box"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  let page = 1;
+
+  function buildParams() {
+    const p = new URLSearchParams();
+    const map = {
+      q: "scrQ", plan_type: "scrPlan", investment_option: "scrOption",
+      ref_category: "scrCat", min_history: "scrMinHist",
+      min_ret_1y: "scrMinRet1y", min_cagr_3y: "scrMinCagr3y",
+      max_vol: "scrMaxVol", min_mdd: "scrMinMdd", sort_by: "scrSort"
+    };
+    Object.entries(map).forEach(([k, id]) => {
+      const v = document.getElementById(id).value.trim();
+      if (v !== "") p.set(k, v);
+    });
+    p.set("exclude_stale", document.getElementById("scrActiveOnly").checked ? "true" : "false");
+    p.set("sort_dir", "desc");
+    p.set("page", String(page));
+    return p;
+  }
+
+  async function loadScreener() {
+    const resp = await fetch(`/api/screener?${buildParams().toString()}`);
+    const data = await resp.json();
+
+    document.getElementById("scrTotalAll").textContent = (data.total_schemes || 0).toLocaleString();
+    document.getElementById("scrMatched").textContent = (data.total_matched || 0).toLocaleString();
+    document.getElementById("scrAvgCagr").textContent = fmtPct(data.avg_cagr_3y);
+    document.getElementById("scrPosRate").textContent = data.positive_rate !== null ? fmtPct(data.positive_rate, true) : "N/A";
+    document.getElementById("pageIndicator").textContent = `Page ${data.page} (${Math.max(1, Math.ceil((data.total_matched || 0) / data.page_size))})`;
+
+    const tbody = document.getElementById("scrTableBody");
+    tbody.innerHTML = "";
+    (data.rows || []).forEach((r) => {
+      const tr = document.createElement("tr");
+      const nameTd = document.createElement("td");
+      nameTd.textContent = r.scheme_name + (r.is_stale ? " [Stale]" : "");
+      nameTd.style.maxWidth = "260px";
+      tr.appendChild(nameTd);
+
+      const cells = [
+        [r.scheme_code, ""], [r.fund_house, "small"], [r.plan_type, ""], [r.investment_option, ""],
+        [fmtNum(r.latest_nav, 4), "text-end"], [r.latest_nav_date || "N/A", ""],
+        [fmtPct(r.ret_1m), `text-end ${returnColorClass(r.ret_1m)}`],
+        [fmtPct(r.ret_3m), `text-end ${returnColorClass(r.ret_3m)}`],
+        [fmtPct(r.ret_6m), `text-end ${returnColorClass(r.ret_6m)}`],
+        [fmtPct(r.ret_1y), `text-end ${returnColorClass(r.ret_1y)}`],
+        [fmtPct(r.cagr_3y), `text-end ${returnColorClass(r.cagr_3y)}`],
+        [fmtPct(r.cagr_5y), `text-end ${returnColorClass(r.cagr_5y)}`],
+        [fmtPct(r.cagr_10y), `text-end ${returnColorClass(r.cagr_10y)}`],
+        [fmtPct(r.ann_volatility), `text-end ${volColorClass(r.ann_volatility)}`],
+        [fmtPct(r.max_drawdown), `text-end ${mddColorClass(r.max_drawdown)}`],
+        [r.history_years.toFixed(1), "text-end"]
+      ];
+      cells.forEach(([txt, cls]) => {
+        const td = document.createElement("td");
+        td.className = cls;
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+
+    const top15 = (data.rows || []).slice(0, 15).filter((r) => r.ret_1y !== null);
+    ecBarChart("scrBarChart",
+      top15.map((r) => r.scheme_name.slice(0, 28)),
+      [{ name: "1Y Return", values: top15.map((r) => Number((r.ret_1y * 100).toFixed(2))) }],
+      {
+        horizontal: true,
+        posNeg: true,
+        yTitle: "1Y Return (%)",
+        yFormatter: v => v + "%",
+        valueFormatter: v => Number(v).toFixed(2) + "%",
+        gridLeft: 185
+      }
+    );
+
+    const pts = (data.rows || []).filter((r) => r.ann_volatility !== null && r.cagr_3y !== null);
+    ecScatterChart("scrScatterChart",
+      pts.map((r) => ({ name: r.scheme_name, x: r.ann_volatility * 100, y: r.cagr_3y * 100, color: ecTheme().mint })),
+      { xTitle: "Annualized Volatility (%)", yTitle: "3Y CAGR (%)", symbolSize: 8 }
+    );
+  }
+
+  document.getElementById("scrApplyBtn").addEventListener("click", () => { page = 1; loadScreener(); });
+  document.getElementById("prevPageBtn").addEventListener("click", () => { if (page > 1) { page--; loadScreener(); } });
+  document.getElementById("nextPageBtn").addEventListener("click", () => { page++; loadScreener(); });
+  document.getElementById("exportCsvBtn").addEventListener("click", () => {
+    window.location.href = `/api/screener/export.csv?${buildParams().toString()}`;
+  });
+
+  loadScreener();
+})();
+</script>
+{% endblock %}
+

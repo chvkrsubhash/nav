@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Peer Fund Analysis | MF Analytics{% endblock %}
+{% block page_title %}02. Peer Fund Analysis{% endblock %}
+
+{% block content %}
+<div class="analytics-card">
+  <div class="analytics-card-header"><span>Select Two Mutual Funds and One Reference Fund</span></div>
+  <div class="row g-3">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Fund 1 (Search Name or Code)</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="fund1Input" placeholder="Search Fund 1...">
+        <div class="search-results-list" id="fund1Results"></div>
+      </div>
+      <div class="small text-primary mt-1" id="fund1Label">Not selected</div>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Fund 2 (Search Name or Code)</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="fund2Input" placeholder="Search Fund 2...">
+        <div class="search-results-list" id="fund2Results"></div>
+      </div>
+      <div class="small text-teal mt-1" id="fund2Label" style="color:#0D9488;">Not selected</div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Reference Type</label>
+      <select class="form-select form-select-sm" id="refTypeSelect">
+        {% for ftype in ref_funds.keys() %}
+        <option value="{{ ftype }}">{{ ftype }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Reference Category</label>
+      <select class="form-select form-select-sm" id="refCatSelect"></select>
+    </div>
+  </div>
+
+  <div class="row g-2 align-items-end mt-2">
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Duration</label>
+      <div class="dur-seg" id="peerDurBtns">
+        {% for d in ['1M','3M','6M','1Y','2Y','3Y','5Y','10Y','ALL','CUSTOM'] %}
+        <button type="button" class="dur-seg-btn {% if d == '3Y' %}active{% endif %}" data-dur="{{ d }}">{{ d }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-md-2 peer-custom d-none">
+      <label class="form-label small fw-semibold">Start Date</label>
+      <input type="date" class="form-control form-control-sm" id="peerStart">
+    </div>
+    <div class="col-md-2 peer-custom d-none">
+      <label class="form-label small fw-semibold">End Date</label>
+      <input type="date" class="form-control form-control-sm" id="peerEnd">
+    </div>
+    <div class="col-md-2 ms-auto">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="runPeerBtn">Run Peer Analysis</button>
+    </div>
+  </div>
+</div>
+
+<div id="peerError" class="alert alert-danger d-none"></div>
+
+<div id="peerResults" class="d-none">
+  <!-- Common Period & Summary Cards -->
+  <div class="row g-2 mb-3">
+    <div class="col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Common Period</div>
+        <div class="kpi-value" style="font-size:0.95rem;" id="peerCommonDates">-</div>
+        <div class="kpi-sub" id="peerDuration">-</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Fund 1</div>
+        <div class="kpi-value" style="font-size:0.85rem;" id="cardF1Name">-</div>
+        <div class="kpi-sub" id="cardF1Navs">-</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Fund 2</div>
+        <div class="kpi-value" style="font-size:0.85rem;" id="cardF2Name">-</div>
+        <div class="kpi-sub" id="cardF2Navs">-</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="kpi-card">
+        <div class="kpi-label">Reference Fund</div>
+        <div class="kpi-value" style="font-size:0.85rem;" id="cardRefName">-</div>
+        <div class="kpi-sub" id="cardRefNavs">-</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 13-Metric Comparison Matrix -->
+  <div class="analytics-card">
+    <div class="analytics-card-header">
+      <span>Performance &amp; Risk Comparison Matrix (13 Metrics)</span>
+      <span class="small text-muted">Reference-relative ratios use aligned observations &amp; 6.00% illustrative risk-free rate.</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover table-compact">
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th class="text-end" id="colF1">Fund 1</th>
+            <th class="text-end" id="colF2">Fund 2</th>
+            <th class="text-end" id="colRef">Reference Fund</th>
+          </tr>
+        </thead>
+        <tbody id="peerMatrixBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>Normalized ₹10,000 Investment Growth</span></div>
+        <div id="peerGrowthChart" class="chart-box"></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>Historical Adjusted NAV Comparison</span></div>
+        <div id="peerNavChart" class="chart-box"></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>Calendar-Year Returns (Latest 4 Years)</span></div>
+        <div id="peerCalChart" class="chart-box"></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>Risk-Return Scatter (Volatility vs CAGR)</span></div>
+        <div id="peerScatterChart" class="chart-box"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const REF_FUNDS = {{ ref_funds | tojson }};
+  let fund1 = null, fund2 = null, activeDur = "3Y";
+
+  const typeSel = document.getElementById("refTypeSelect");
+  const catSel = document.getElementById("refCatSelect");
+
+  function populateCats() {
+    const ftype = typeSel.value;
+    catSel.innerHTML = "";
+    (REF_FUNDS[ftype] || []).forEach((item) => {
+      const opt = document.createElement("option");
+      opt.value = item.scheme_code;
+      opt.textContent = `${item.category}${item.available ? "" : " (Missing)"}`;
+      catSel.appendChild(opt);
+    });
+  }
+  typeSel.addEventListener("change", populateCats);
+  populateCats();
+
+  attachFundSearch(document.getElementById("fund1Input"), document.getElementById("fund1Results"), (item) => {
+    fund1 = item;
+    document.getElementById("fund1Input").value = item.scheme_name;
+    document.getElementById("fund1Label").textContent = `Selected: ${item.scheme_code} (${item.history_years.toFixed(1)} yrs)`;
+  });
+  attachFundSearch(document.getElementById("fund2Input"), document.getElementById("fund2Results"), (item) => {
+    fund2 = item;
+    document.getElementById("fund2Input").value = item.scheme_name;
+    document.getElementById("fund2Label").textContent = `Selected: ${item.scheme_code} (${item.history_years.toFixed(1)} yrs)`;
+  });
+
+  document.querySelectorAll("#peerDurBtns button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#peerDurBtns button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeDur = btn.dataset.dur;
+      document.querySelectorAll(".peer-custom").forEach((el) => el.classList.toggle("d-none", activeDur !== "CUSTOM"));
+    });
+  });
+
+  document.getElementById("runPeerBtn").addEventListener("click", async () => {
+    const errBox = document.getElementById("peerError");
+    const resBox = document.getElementById("peerResults");
+    errBox.classList.add("d-none");
+
+    if (!fund1 || !fund2 || !catSel.value) {
+      errBox.textContent = "Please select Fund 1, Fund 2, and a Reference Fund.";
+      errBox.classList.remove("d-none");
+      return;
+    }
+
+    const resp = await fetch("/api/peer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fund1: fund1.scheme_code,
+        fund2: fund2.scheme_code,
+        ref_code: Number(catSel.value),
+        duration: activeDur,
+        start_date: document.getElementById("peerStart").value || null,
+        end_date: document.getElementById("peerEnd").value || null
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      errBox.textContent = data.error || "Peer analysis failed.";
+      errBox.classList.remove("d-none");
+      resBox.classList.add("d-none");
+      return;
+    }
+
+    resBox.classList.remove("d-none");
+    document.getElementById("peerCommonDates").textContent = `${data.common_start_date} to ${data.common_end_date}`;
+    document.getElementById("peerDuration").textContent = `${data.actual_days} days (${data.actual_years} yrs)`;
+
+    [
+      ["cardF1Name", "cardF1Navs", data.fund1, "colF1"],
+      ["cardF2Name", "cardF2Navs", data.fund2, "colF2"],
+      ["cardRefName", "cardRefNavs", data.reference, "colRef"]
+    ].forEach(([nId, navId, obj, colId]) => {
+      document.getElementById(nId).textContent = obj.scheme_name;
+      document.getElementById(navId).textContent = `Start NAV: ${fmtNum(obj.start_nav, 4)} | End NAV: ${fmtNum(obj.end_nav, 4)}`;
+      document.getElementById(colId).textContent = obj.scheme_name;
+    });
+
+    const rowsSpec = [
+      ["Initial Investment", (x) => fmtINR(x.initial_investment, 0), () => ""],
+      ["Final Investment Value", (x) => fmtINR(x.final_value, 2), () => "fw-semibold"],
+      ["Gain / Loss (₹)", (x) => fmtINR(x.gain_loss, 2), (x) => returnColorClass(x.gain_loss)],
+      ["Gain / Loss (%)", (x) => fmtPct(x.total_return), (x) => returnColorClass(x.total_return)],
+      ["CAGR", (x) => fmtPct(x.cagr), (x) => returnColorClass(x.cagr)],
+      ["Excess Return (pp)", (x) => x.excess_return === null ? "N/A" : (x.excess_return * 100).toFixed(2) + " pp", (x) => returnColorClass(x.excess_return)],
+      ["Annualized Std Deviation", (x) => fmtPct(x.ann_volatility), (x) => volColorClass(x.ann_volatility)],
+      ["Maximum Drawdown", (x) => fmtPct(x.max_drawdown), (x) => mddColorClass(x.max_drawdown)],
+      ["Sharpe Ratio", (x) => fmtNum(x.sharpe, 2), () => ""],
+      ["Sortino Ratio", (x) => fmtNum(x.sortino, 2), () => ""],
+      ["Alpha (Annualized)", (x) => fmtPct(x.alpha), (x) => returnColorClass(x.alpha)],
+      ["Beta", (x) => fmtNum(x.beta, 2), () => ""],
+      ["Tracking Error", (x) => fmtPct(x.tracking_error), () => ""]
+    ];
+
+    const tbody = document.getElementById("peerMatrixBody");
+    tbody.innerHTML = "";
+    rowsSpec.forEach(([label, fmtFn, clsFn]) => {
+      const tr = document.createElement("tr");
+      const mTd = document.createElement("td");
+      mTd.className = "fw-semibold";
+      mTd.textContent = label;
+      tr.appendChild(mTd);
+      [data.fund1, data.fund2, data.reference].forEach((obj) => {
+        const td = document.createElement("td");
+        td.className = `text-end ${clsFn(obj)}`;
+        td.textContent = fmtFn(obj);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+
+    ecLineChart("peerGrowthChart", data.growth_chart.map((s, i) => ({
+      name: s.name, dates: s.dates, values: s.values, is_reference: i === 2
+    })), {
+      yTitle: "Value (₹)",
+      yFormatter: v => fmtINR(v, 0),
+      valueFormatter: v => fmtINR(v, 2),
+      area: false
+    });
+
+    ecLineChart("peerNavChart", data.nav_chart.map((s, i) => ({
+      name: s.name, dates: s.dates, values: s.values, is_reference: i === 2
+    })), {
+      yTitle: "Adjusted NAV (₹)",
+      yFormatter: v => "₹" + Number(v).toFixed(0),
+      valueFormatter: v => "₹" + Number(v).toFixed(4),
+      zoom: true,
+      area: false
+    });
+
+    ecBarChart("peerCalChart", data.calendar_chart.years, data.calendar_chart.series, {
+      yTitle: "Annual Return (%)",
+      yFormatter: v => v + "%",
+      valueFormatter: v => (v !== null && v !== undefined) ? Number(v).toFixed(2) + "%" : "—"
+    });
+
+    const validScatter = data.scatter.filter((p) => p.volatility !== null && p.cagr !== null);
+    ecScatterChart("peerScatterChart", validScatter.map((p) => ({
+      name: p.name, x: p.volatility, y: p.cagr
+    })), {
+      xTitle: "Annualized Volatility (%)",
+      yTitle: "CAGR (%)",
+      showLabels: true,
+      symbolSize: 14
+    });
+  });
+})();
+</script>
+{% endblock %}
+

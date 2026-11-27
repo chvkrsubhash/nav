@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Individual Fund Analysis | MF Analytics{% endblock %}
+{% block page_title %}04. Individual Fund Analysis{% endblock %}
+
+{% block content %}
+<div class="analytics-card">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Select Mutual Fund Scheme (Name or Code)</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="indSearchInput" placeholder="Search scheme name or scheme code...">
+        <div class="search-results-list" id="indSearchResults"></div>
+      </div>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Duration</label>
+      <div class="dur-seg" id="indDurBtns">
+        {% for d in ['1M','3M','6M','1Y','2Y','3Y','5Y','10Y','ALL','CUSTOM'] %}
+        <button type="button" class="dur-seg-btn {% if d == '3Y' %}active{% endif %}" data-dur="{{ d }}">{{ d }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-md-2">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="indAnalyzeBtn">Analyze Fund</button>
+    </div>
+    <div class="col-md-3 ind-custom d-none">
+      <label class="form-label small fw-semibold">Start Date</label>
+      <input type="date" class="form-control form-control-sm" id="indStart">
+    </div>
+    <div class="col-md-3 ind-custom d-none">
+      <label class="form-label small fw-semibold">End Date</label>
+      <input type="date" class="form-control form-control-sm" id="indEnd">
+    </div>
+  </div>
+</div>
+
+<div id="indError" class="alert alert-danger d-none"></div>
+
+<div id="indResults" class="d-none">
+  <!-- 6 Fund Info Cards -->
+  <div class="row g-2 mb-3">
+    <div class="col-md-4"><div class="kpi-card"><div class="kpi-label">Full Fund Name</div><div class="fw-semibold small" id="infoName">-</div></div></div>
+    <div class="col-md-2"><div class="kpi-card"><div class="kpi-label">Scheme Code</div><div class="kpi-value" id="infoCode">-</div></div></div>
+    <div class="col-md-2"><div class="kpi-card"><div class="kpi-label">First NAV Date</div><div class="kpi-value" style="font-size:0.95rem;" id="infoFirst">-</div></div></div>
+    <div class="col-md-1"><div class="kpi-card"><div class="kpi-label">Coverage</div><div class="kpi-value" style="font-size:0.95rem;" id="infoYears">-</div></div></div>
+    <div class="col-md-2"><div class="kpi-card"><div class="kpi-label">Latest NAV Date</div><div class="kpi-value" style="font-size:0.95rem;" id="infoLatestDate">-</div></div></div>
+    <div class="col-md-1"><div class="kpi-card"><div class="kpi-label">Latest NAV</div><div class="kpi-value" style="font-size:0.95rem;" id="infoLatestNav">-</div></div></div>
+  </div>
+
+  <!-- 14 Individual Performance Cards -->
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Initial Investment</div><div class="kpi-value" id="mInit">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Final Investment Value</div><div class="kpi-value" id="mFinal">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Gain / Loss</div><div class="kpi-value" id="mGain">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Total Return</div><div class="kpi-value" id="mTotRet">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Simple Annualized Ret.</div><div class="kpi-value" id="mSimpleAnn">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">CAGR</div><div class="kpi-value" id="mCagr">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Annualized Volatility</div><div class="kpi-value" id="mVol">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Maximum Drawdown</div><div class="kpi-value" id="mMdd">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Recovery Period</div><div class="kpi-value" style="font-size:0.98rem;" id="mRec">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Winning Months</div><div class="kpi-value" id="mWinMo">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Best Month</div><div class="kpi-value fmt-blue" style="font-size:1rem;" id="mBestMo">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Best Monthly Return</div><div class="kpi-value" id="mBestRet">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Most Consistent Month</div><div class="kpi-value" style="font-size:0.98rem;" id="mConsMo">-</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Consistent Mo. Win Rate</div><div class="kpi-value" id="mConsRate">-</div></div></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>Historical Adjusted NAV</span></div>
+        <div id="indNavChart" class="chart-box"></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>₹10,000 Investment Growth</span></div>
+        <div id="indGrowthChart" class="chart-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Enriched Scheme Metadata & Mandate (from scheme_metadata.parquet) -->
+  <div class="analytics-card" id="indMetaPanel">
+    <div class="analytics-card-header flex-wrap gap-2">
+      <span>Scheme Profile, Expense Ratios, Benchmarks &amp; Mandate</span>
+      <span class="small text-muted" id="indStatusBadge">—</span>
+    </div>
+    <div class="row g-2 small">
+      <div class="col-md-3"><div class="info-card"><div class="info-card-label">AMC</div><div class="info-card-value" id="emAmc">—</div></div></div>
+      <div class="col-md-3"><div class="info-card"><div class="info-card-label">Category &amp; Subcategory</div><div class="info-card-value" id="emCat">—</div></div></div>
+      <div class="col-md-2"><div class="info-card"><div class="info-card-label">Plan / Option</div><div class="info-card-value" id="emPlan">—</div></div></div>
+      <div class="col-md-2"><div class="info-card"><div class="info-card-label">ISIN</div><div class="info-card-value" id="emIsin">—</div></div></div>
+      <div class="col-md-2"><div class="info-card"><div class="info-card-label">Allotment Date</div><div class="info-card-value" id="emAllot">—</div></div></div>
+
+      <div class="col-md-3"><div class="info-card"><div class="info-card-label">Current AUM (All Plans)</div><div class="info-card-value" id="emAum">—</div></div></div>
+      <div class="col-md-3"><div class="info-card"><div class="info-card-label">Expense Ratio (Direct / Regular)</div><div class="info-card-value" id="emTer">—</div></div></div>
+      <div class="col-md-3"><div class="info-card"><div class="info-card-label">Riskometer</div><div class="info-card-value" id="emRisk">—</div></div></div>
+      <div class="col-md-3"><div class="info-card"><div class="info-card-label">Min. Initial / Additional</div><div class="info-card-value" id="emMinInv">—</div></div></div>
+
+      <div class="col-md-6"><div class="info-card"><div class="info-card-label">Declared Benchmarks (Tier 1 / Tier 2)</div><div class="info-card-value" id="emBench">—</div><div class="small text-muted mt-1" id="emBenchNote">—</div></div></div>
+      <div class="col-md-6"><div class="info-card"><div class="info-card-label">Fund Managers</div><div class="info-card-value" id="emMgr">—</div></div></div>
+
+      <div class="col-md-6"><div class="info-card"><div class="info-card-label">Exit Load &amp; SIP Terms</div><div class="small" id="emLoadSip">—</div></div></div>
+      <div class="col-md-6"><div class="info-card"><div class="info-card-label">Investment Objective</div><div class="small" id="emObj">—</div></div></div>
+      <div class="col-12"><div class="info-card"><div class="info-card-label">Investment Asset Allocation Mandate (Mandate Only — Not Current Portfolio Holdings)</div><div class="small" id="emMandate">—</div></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  let selectedCode = null;
+  let activeDur = "3Y";
+
+  attachFundSearch(document.getElementById("indSearchInput"), document.getElementById("indSearchResults"), (item) => {
+    selectedCode = item.scheme_code;
+    document.getElementById("indSearchInput").value = `${item.scheme_name} (${item.scheme_code})`;
+  });
+
+  document.querySelectorAll("#indDurBtns button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#indDurBtns button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeDur = btn.dataset.dur;
+      document.querySelectorAll(".ind-custom").forEach((el) => el.classList.toggle("d-none", activeDur !== "CUSTOM"));
+    });
+  });
+
+  async function runAnalysis() {
+    const errBox = document.getElementById("indError");
+    const resBox = document.getElementById("indResults");
+    errBox.classList.add("d-none");
+    if (!selectedCode) {
+      errBox.textContent = "Please search and select a mutual fund scheme.";
+      errBox.classList.remove("d-none");
+      return;
+    }
+
+    const resp = await fetch("/api/individual", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scheme_code: selectedCode,
+        duration: activeDur,
+        start_date: document.getElementById("indStart").value || null,
+        end_date: document.getElementById("indEnd").value || null
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      errBox.textContent = data.error || "Analysis failed.";
+      errBox.classList.remove("d-none");
+      resBox.classList.add("d-none");
+      return;
+    }
+
+    resBox.classList.remove("d-none");
+    const inf = data.info;
+    const em = data.enriched_metadata || {};
+    document.getElementById("indStatusBadge").textContent = em.is_active ? "Active Scheme" : (em.is_active === false ? "Inactive / Discontinued" : "Status Unknown");
+    document.getElementById("emAmc").textContent = em.amc || inf.fund_house || "—";
+    document.getElementById("emCat").textContent = [em.category_group, em.category_sub].filter(Boolean).join(" · ") || "—";
+    document.getElementById("emPlan").textContent = [em.plan_type || inf.plan_type, em.investment_option || inf.investment_option].filter(Boolean).join(" / ") || "—";
+    document.getElementById("emIsin").textContent = em.isin || inf.isin || "—";
+    document.getElementById("emAllot").textContent = em.allotment_date || "—";
+    document.getElementById("emAum").textContent = em.aum_cr !== null && em.aum_cr !== undefined ? `₹${Number(em.aum_cr).toLocaleString("en-IN")} Cr (${em.aum_date || ""})` : "—";
+    document.getElementById("emTer").textContent = (em.ter_direct !== null || em.ter_regular !== null)
+      ? `${em.ter_direct !== null ? em.ter_direct + "%" : "—"} / ${em.ter_regular !== null ? em.ter_regular + "%" : "—"} (${em.ter_date || ""})`
+      : "—";
+    document.getElementById("emRisk").textContent = em.riskometer || "—";
+    document.getElementById("emMinInv").textContent = em.min_application_amount ? `₹${Number(em.min_application_amount).toLocaleString("en-IN")} / ₹${Number(em.min_additional_amount || 0).toLocaleString("en-IN")}` : "—";
+    document.getElementById("emBench").textContent = [em.declared_benchmark, em.benchmark_tier2].filter(Boolean).join(" | ") || "Declared benchmark unavailable";
+    document.getElementById("emBenchNote").textContent = em.benchmark_availability_note || "Declared benchmark historical data is currently unavailable.";
+    document.getElementById("emMgr").textContent = em.fund_managers || "—";
+    document.getElementById("emLoadSip").textContent = [em.exit_load, em.terms_sip].filter(Boolean).join(" · ") || "—";
+    document.getElementById("emObj").textContent = em.objective || "—";
+    document.getElementById("emMandate").textContent = em.asset_allocation_mandate || "—";
+    document.getElementById("infoName").textContent = inf.scheme_name;
+    document.getElementById("infoCode").textContent = inf.scheme_code;
+    document.getElementById("infoFirst").textContent = inf.first_nav_date || "N/A";
+    document.getElementById("infoYears").textContent = `${inf.history_years.toFixed(1)} yrs`;
+    document.getElementById("infoLatestDate").textContent = inf.latest_nav_date || "N/A";
+    document.getElementById("infoLatestNav").textContent = fmtNum(inf.latest_nav, 4);
+
+    const m = data.metrics;
+    const setCard = (id, text, cls = "") => {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = `kpi-value ${cls}`;
+    };
+
+    setCard("mInit", fmtINR(m.initial_investment, 0));
+    setCard("mFinal", fmtINR(m.final_value, 2));
+    setCard("mGain", fmtINR(m.gain_loss, 2), returnColorClass(m.gain_loss));
+    setCard("mTotRet", fmtPct(m.total_return), returnColorClass(m.total_return));
+    setCard("mSimpleAnn", fmtPct(m.simple_annualized_return), returnColorClass(m.simple_annualized_return));
+    setCard("mCagr", fmtPct(m.cagr), returnColorClass(m.cagr));
+    setCard("mVol", fmtPct(m.ann_volatility), volColorClass(m.ann_volatility));
+    setCard("mMdd", fmtPct(m.max_drawdown), mddColorClass(m.max_drawdown));
+
+    let recText = m.recovery_status;
+    if (m.recovery_status === "Recovered") recText = `${m.recovery_days} days`;
+    setCard("mRec", recText, recoveryColorClass(m.recovery_status));
+
+    setCard("mWinMo", fmtPct(m.winning_months_pct, true), winMonthsColorClass(m.winning_months_pct));
+    setCard("mBestMo", m.best_month || "Insufficient History", m.best_month === "Insufficient History" ? "fmt-muted" : "fmt-blue");
+    setCard("mBestRet", fmtPct(m.best_monthly_return), returnColorClass(m.best_monthly_return));
+    setCard("mConsMo", m.most_consistent_month || "Insufficient History", m.most_consistent_month === "Insufficient History" ? "fmt-muted" : "fmt-blue");
+    setCard("mConsRate", m.consistent_month_win_rate !== null ? fmtPct(m.consistent_month_win_rate, true) : "N/A", winMonthsColorClass(m.consistent_month_win_rate));
+
+    ecLineChart("indNavChart", [{
+      name: "Adjusted NAV", dates: data.nav_chart.dates, values: data.nav_chart.values, color: ecTheme().accent
+    }], {
+      yTitle: "Adjusted NAV (₹)",
+      yFormatter: v => "₹" + Number(v).toFixed(0),
+      valueFormatter: v => "₹" + Number(v).toFixed(4),
+      zoom: true,
+      area: true
+    });
+
+    ecLineChart("indGrowthChart", [{
+      name: "₹10,000 Value", dates: data.growth_chart.dates, values: data.growth_chart.values, color: ecTheme().mint
+    }], {
+      yTitle: "Investment Value (₹)",
+      yFormatter: v => fmtINR(v, 0),
+      valueFormatter: v => fmtINR(v, 2),
+      area: true
+    });
+  }
+
+  document.getElementById("indAnalyzeBtn").addEventListener("click", runAnalysis);
+})();
+</script>
+{% endblock %}
+

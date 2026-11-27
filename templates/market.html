@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Market & Category Overview | MF Analytics{% endblock %}
+{% block page_title %}06. Market &amp; Category Overview{% endblock %}
+
+{% block content %}
+<div class="alert alert-info border small py-2">
+  <strong>Scope Note:</strong> Broad statistics are aggregated at the <strong>active scheme-code level</strong> (excluding stale schemes &gt;90 days). Reference category charts use the 69 configured provisional reference funds, not official stock market indices.
+</div>
+
+<div class="analytics-card">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Reference Fund Type</label>
+      <select class="form-select form-select-sm" id="mktType">
+        <option value="ALL">All Types (Full Active Universe)</option>
+        {% for ft in ref_map.keys() %}
+        <option value="{{ ft }}">{{ ft }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Reference Category</label>
+      <select class="form-select form-select-sm" id="mktCat">
+        <option value="ALL">All Categories</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Duration</label>
+      <select class="form-select form-select-sm" id="mktDur">
+        <option value="1M">1M</option>
+        <option value="3M">3M</option>
+        <option value="6M">6M</option>
+        <option value="1Y" selected>1Y</option>
+        <option value="3Y">3Y CAGR</option>
+        <option value="5Y">5Y CAGR</option>
+        <option value="10Y">10Y CAGR</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Calendar Year (Monthly)</label>
+      <input type="number" class="form-control form-control-sm" id="mktYear" placeholder="Recent 24m">
+    </div>
+    <div class="col-md-2">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="mktRunBtn">Refresh Overview</button>
+    </div>
+  </div>
+</div>
+
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Eligible Schemes</div><div class="kpi-value" id="mkElig">-</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Positive / Negative</div><div class="kpi-value" style="font-size:0.98rem;" id="mkPosNeg">-</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">% Positive Schemes</div><div class="kpi-value fmt-pos" id="mkPosPct">-</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Average / Median Return</div><div class="kpi-value" style="font-size:0.98rem;" id="mkAvgMed">-</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Highest Return</div><div class="kpi-value fmt-pos" id="mkHigh">-</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Lowest Return</div><div class="kpi-value fmt-neg" id="mkLow">-</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>1. Reference Category Performance</span></div><div id="mkCatBar" class="chart-box"></div></div></div>
+  <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>2. Monthly Performance Trend (Proxy)</span></div><div id="mkMonthly" class="chart-box"></div></div></div>
+  <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>3. Annual Performance Trend (Proxy)</span></div><div id="mkAnnual" class="chart-box"></div></div></div>
+  <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>4. Positive, Negative &amp; Unchanged Split</span></div><div id="mkSplit" class="chart-box"></div></div></div>
+  <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>5. Reference Category Ranking</span></div><div id="mkRank" class="chart-box"></div></div></div>
+  <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>6. Category Risk-Return Scatter (Vol vs 3Y CAGR)</span></div><div id="mkScatter" class="chart-box"></div></div></div>
+  <div class="col-12"><div class="analytics-card"><div class="analytics-card-header"><span>7. Scheme Participation &amp; Return Distribution</span></div><div id="mkDist" class="chart-box"></div></div></div>
+  <div class="col-12">
+    <div class="analytics-card">
+      <div class="analytics-card-header flex-wrap gap-2">
+        <span>8. Validated Indian Market Indices (Price Return Indices — PRI)</span>
+        <span class="small text-muted" id="mkIdxDateNote">Latest available data date: — · PRI excludes reinvested dividends (Nifty Next 50 &amp; Nifty Media quarantined)</span>
+      </div>
+      <div class="table-responsive" style="max-height:420px;">
+        <table class="table table-compact">
+          <thead>
+            <tr>
+              <th>Index Name</th><th>Ticker</th><th>Group</th><th>Type</th>
+              <th class="text-end">Latest Date</th><th class="text-end">Latest Value</th>
+              <th class="text-end">Return</th><th class="text-end">CAGR</th>
+              <th class="text-end">Volatility</th><th class="text-end">Max Drawdown</th>
+            </tr>
+          </thead>
+          <tbody id="mkIdxBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const REF_MAP = {{ ref_map | tojson }};
+  const typeSel = document.getElementById("mktType");
+  const catSel = document.getElementById("mktCat");
+
+  function updateCats() {
+    const ft = typeSel.value;
+    catSel.innerHTML = '<option value="ALL">All Categories</option>';
+    if (ft !== "ALL" && REF_MAP[ft]) {
+      Object.keys(REF_MAP[ft]).forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c; opt.textContent = c;
+        catSel.appendChild(opt);
+      });
+    }
+  }
+  typeSel.addEventListener("change", updateCats);
+
+  async function loadOverview() {
+    const p = new URLSearchParams({
+      fund_type: typeSel.value,
+      category: catSel.value,
+      duration: document.getElementById("mktDur").value,
+      year: document.getElementById("mktYear").value || ""
+    });
+    const resp = await fetch(`/api/market?${p.toString()}`);
+    const data = await resp.json();
+    if (!data.available) return;
+
+    const k = data.kpis;
+    document.getElementById("mkElig").textContent = k.eligible_schemes.toLocaleString();
+    document.getElementById("mkPosNeg").textContent = `${k.positive_schemes.toLocaleString()} / ${k.negative_schemes.toLocaleString()}`;
+    document.getElementById("mkPosPct").textContent = fmtPct(k.positive_pct, true);
+    document.getElementById("mkAvgMed").textContent = `${fmtPct(k.avg_return, true)} / ${fmtPct(k.median_return, true)}`;
+    document.getElementById("mkHigh").textContent = fmtPct(k.highest_return, true);
+    document.getElementById("mkLow").textContent = fmtPct(k.lowest_return, true);
+
+    const cats = data.reference_categories || [];
+    ecBarChart("mkCatBar",
+      cats.map((c) => c.category),
+      [{ name: "Return", values: cats.map((c) => c.return_pct) }],
+      { posNeg: true, rotate: 35, yTitle: "Return (%)", yFormatter: v => v + "%", valueFormatter: v => Number(v).toFixed(2) + "%", gridBottom: 78 }
+    );
+
+    const mTrend = data.monthly_trend || [];
+    ecBarChart("mkMonthly",
+      mTrend.map((m) => m.label),
+      [{ name: "Monthly Return", values: mTrend.map((m) => m.return_pct) }],
+      { posNeg: true, yTitle: "Monthly Return (%)", yFormatter: v => v + "%", valueFormatter: v => Number(v).toFixed(2) + "%" }
+    );
+
+    const aTrend = data.annual_trend || [];
+    ecBarChart("mkAnnual",
+      aTrend.map((a) => a.label),
+      [{ name: "Annual Return", values: aTrend.map((a) => a.return_pct) }],
+      { posNeg: true, yTitle: "Annual Return (%)", yFormatter: v => v + "%", valueFormatter: v => Number(v).toFixed(2) + "%" }
+    );
+
+    ecPieChart("mkSplit", [
+      { name: "Positive", value: k.positive_schemes, color: ecTheme().pos },
+      { name: "Negative", value: k.negative_schemes, color: ecTheme().neg },
+      { name: "Unchanged", value: k.unchanged_schemes, color: ecTheme().muted }
+    ]);
+
+    const topCats = cats.slice(0, 15);
+    ecBarChart("mkRank",
+      topCats.map((c) => c.category),
+      [{ name: "Return", values: topCats.map((c) => c.return_pct) }],
+      { horizontal: true, posNeg: true, yFormatter: v => v + "%", valueFormatter: v => Number(v).toFixed(2) + "%", gridLeft: 165 }
+    );
+
+    const sc = cats.filter((c) => c.volatility_pct !== null && c.cagr_3y_pct !== null);
+    ecScatterChart("mkScatter",
+      sc.map((c) => ({ name: c.category, x: c.volatility_pct, y: c.cagr_3y_pct, color: ecTheme().mint })),
+      { xTitle: "Annualized Volatility (%)", yTitle: "3Y CAGR (%)", symbolSize: 10 }
+    );
+
+    ecBarChart("mkDist",
+      data.distribution_histogram.bins,
+      [{ name: "Schemes", values: data.distribution_histogram.counts, color: ecTheme().accent }],
+      { rotate: 25, yTitle: "Scheme Count", gridBottom: 56 }
+    );
+
+    const vi = data.validated_indices || {};
+    if (vi.available && vi.indices) {
+      document.getElementById("mkIdxDateNote").textContent =
+        `Latest available data date: ${vi.latest_data_date || "—"} · Price Return Indices (PRI) exclude reinvested dividends`;
+      const idxBody = document.getElementById("mkIdxBody");
+      idxBody.innerHTML = "";
+      vi.indices.forEach((ix) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="fw-semibold">${ix.index_name}</td>
+          <td class="font-mono small">${ix.index_id}</td>
+          <td>${ix.index_group}</td>
+          <td><span class="chip-badge m-0">${ix.index_type}</span></td>
+          <td class="text-end font-mono">${ix.latest_date}</td>
+          <td class="text-end font-mono">${ix.latest_value !== null ? ix.latest_value.toLocaleString("en-IN") : "—"}</td>
+          <td class="text-end ${returnColorClass(ix.return_pct)}">${ix.return_pct !== null ? fmtPct(ix.return_pct, true) : "N/A"}</td>
+          <td class="text-end ${returnColorClass(ix.cagr_pct)}">${ix.cagr_pct !== null ? fmtPct(ix.cagr_pct, true) : "N/A"}</td>
+          <td class="text-end">${ix.volatility_pct !== null ? fmtPct(ix.volatility_pct, true) : "N/A"}</td>
+          <td class="text-end fmt-neg">${ix.max_drawdown_pct !== null ? fmtPct(ix.max_drawdown_pct, true) : "N/A"}</td>
+        `;
+        idxBody.appendChild(tr);
+      });
+    }
+  }
+
+  document.getElementById("mktRunBtn").addEventListener("click", loadOverview);
+  loadOverview();
+})();
+</script>
+{% endblock %}
+

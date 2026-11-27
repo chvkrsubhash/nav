@@ -1,0 +1,121 @@
+/* ============================================================
+   Global Moving Financial Disclaimer Ticker
+   ============================================================ */
+
+.disclaimer-ticker-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 16px;
+  background-color: #FFF7E6;
+  color: #92400E;
+  border-bottom: 1px solid #FDE68A;
+  font-size: 0.74rem;
+  font-weight: 500;
+  overflow: hidden;
+  position: relative;
+  z-index: 85;
+}
+
+[data-theme="dark"] .disclaimer-ticker-bar {
+  background-color: #1C190E;
+  color: #FCD34D;
+  border-bottom-color: #55441A;
+}
+
+.disclaimer-ticker-icon {
+  color: #D97706;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+[data-theme="dark"] .disclaimer-ticker-icon {
+  color: #FBBF24;
+}
+
+.disclaimer-ticker-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  white-space: nowrap;
+}
+
+.disclaimer-ticker-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+  animation: navresearch-ticker 52s linear infinite;
+}
+
+.disclaimer-ticker-track span {
+  padding-right: 64px;
+}
+
+.disclaimer-ticker-bar:hover .disclaimer-ticker-track,
+.disclaimer-ticker-bar:focus-within .disclaimer-ticker-track,
+.disclaimer-ticker-bar.paused .disclaimer-ticker-track {
+  animation-play-state: paused;
+}
+
+@keyframes navresearch-ticker {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.disclaimer-ticker-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.disclaimer-ticker-btn {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  border-radius: 4px;
+  padding: 1px 8px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.4;
+  opacity: 0.85;
+  transition: opacity 0.15s;
+}
+.disclaimer-ticker-btn:hover,
+.disclaimer-ticker-btn:focus-visible {
+  opacity: 1;
+}
+
+.disclaimer-ticker-link {
+  color: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclaimer-ticker-bar {
+    height: auto;
+    padding: 6px 16px;
+  }
+  .disclaimer-ticker-viewport {
+    white-space: normal;
+  }
+  .disclaimer-ticker-track {
+    animation: none !important;
+    white-space: normal;
+  }
+  .disclaimer-ticker-duplicate {
+    display: none;
+  }
+  .disclaimer-ticker-btn {
+    display: none;
+  }
+}
+

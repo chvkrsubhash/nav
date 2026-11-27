@@ -1,0 +1,5 @@
+{
+  "_comment": "Verified NAV unit-split / face-value adjustment mappings. Each entry specifies scheme_code, effective_date (YYYY-MM-DD), multiplier applied to pre-effective_date NAVs so historical series are continuous, and a verification note.",
+  "adjustments": []
+}
+

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}About, Methodology & Disclaimer | MF Analytics{% endblock %}
+{% block page_title %}09. About, Methodology &amp; Disclaimer{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="analytics-card">
+      <div class="analytics-card-header"><span>Project Overview &amp; Objectives</span></div>
+      <p class="small mb-2">
+        This Mutual Fund Analytics &amp; Research Platform is an <strong>independent personal portfolio and financial data analytics project</strong> built to explore, compare, and analyze historical Indian mutual fund Net Asset Value (NAV) data.
+      </p>
+      <p class="small mb-0">
+        It is strictly informational and educational. It does not provide financial advisory services, personalized investment recommendations, fund promotions, or trading/execution capabilities.
+      </p>
+    </div>
+
+    <div class="analytics-card">
+      <div class="analytics-card-header"><span>Dataset Coverage &amp; Attribution</span></div>
+      <ul class="small mb-0">
+        <li><strong>Source Attribution:</strong> Historical Indian Mutual Fund NAV records attributed to AMFI and source identifiers recorded in the master CSV.</li>
+        <li><strong>Dataset Coverage:</strong> {% if meta and meta.available %}{{ meta.min_date }} to {{ meta.max_date }} ({{ "{:,}".format(meta.total_schemes) }} scheme codes, {{ "{:,}".format(meta.total_rows) }} NAV observations){% else %}Not yet imported{% endif %}.</li>
+        <li><strong>Last Successful Data Update:</strong> {{ meta.last_updated if meta and meta.available else "Pending initial import" }}.</li>
+        <li><strong>Scheme Count Note:</strong> Total scheme codes include Direct, Regular, Growth, IDCW, and historically discontinued schemes; this count does not represent currently active mutual funds.</li>
+      </ul>
+    </div>
+
+    <div class="analytics-card">
+      <div class="analytics-card-header"><span>Technology Stack</span></div>
+      <p class="small mb-0">
+        Python, Flask, Jinja2, Bootstrap 5, Plotly.js, DuckDB, Polars, Apache Parquet (ZSTD compressed), NumPy, SciPy, and ReportLab. Designed for local execution on an 8 GB RAM environment using column projection, filter pushdown, and precomputed summary tables.
+      </p>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="analytics-card">
+      <div class="analytics-card-header"><span>Financial Calculation Methodologies</span></div>
+      <ul class="small mb-0">
+        <li><strong>Total Return:</strong> (Ending Adjusted NAV / Starting Adjusted NAV) &minus; 1.</li>
+        <li><strong>CAGR:</strong> (Ending / Starting)<sup>(365.25 / Actual Days)</sup> &minus; 1, displayed only when actual coverage is at least 365 days.</li>
+        <li><strong>Annualized Volatility:</strong> Sample standard deviation of periodic returns &times; &radic;(Annualization Factor), using 252 for trading-day observations.</li>
+        <li><strong>Maximum Drawdown &amp; Recovery:</strong> O(n) running-peak drawdown; recovery measured in calendar days from trough until NAV reaches or exceeds the preceding peak.</li>
+        <li><strong>Sharpe, Sortino, Alpha &amp; Beta:</strong> Calculated on aligned return intervals using an explicitly illustrative risk-free rate of <strong>{{ "%.2f"|format(risk_free_rate_pct) }}% p.a.</strong> (not a verified current market rate).</li>
+        <li><strong>XIRR:</strong> Annualized discount rate producing zero NPV over actual calendar-day cash flows via numerical root finding.</li>
+      </ul>
+    </div>
+
+    <div class="analytics-card">
+      <div class="analytics-card-header"><span>Reference Funds, Data Quality &amp; Limitations</span></div>
+      <ul class="small mb-0">
+        <li><strong>Reference Funds:</strong> 69 provisional Growth-oriented scheme-code mappings used for comparative research; they are not official SEBI/AMFI benchmarks or category-wide averages.</li>
+        <li><strong>Data Quality Policies:</strong> Original NAV values are preserved separately from adjusted NAVs. Only verified unit-split adjustments in <code>configuration/nav_adjustments.json</code> modify analytical series; abnormal jumps and conflicting observations are logged without silent alteration.</li>
+        <li><strong>Classifications:</strong> Direct/Regular and Growth/IDCW classifications are extracted from scheme names where identifiable and marked <em>Unknown</em> otherwise.</li>
+      </ul>
+    </div>
+
+    <div class="analytics-card border-warning" id="full-disclaimer">
+      <div class="analytics-card-header"><span>Important Financial Research and Investment Risk Disclaimer</span></div>
+      <p class="small mb-2">
+        NAV Research is an independent personal research and educational project developed to explore historical mutual fund performance, financial mathematics, statistical analysis and quantitative investment research.
+      </p>
+      <p class="small mb-2">
+        Mutual fund investments are subject to market risks. Past performance is not indicative of future results. Investors must read all scheme-related documents carefully before making investment decisions. NAV Research does not promote, endorse, recommend, distribute, purchase or sell any mutual fund, asset management company, investment scheme or financial product.
+      </p>
+      <p class="small mb-2">
+        Historical SIP analysis, monthly seasonality, correlation analysis, market cycle analysis and Monte Carlo simulations are analytical research tools. Their results do not guarantee future returns, future correlations, market behavior or investment outcomes. Hypothetical investment calculations and statistical simulations depend on assumptions that may not reflect actual future market conditions.
+      </p>
+      <p class="small mb-2">
+        NAV Research attempts to update its datasets daily, subject to source availability, publication schedules, access permissions and successful data validation. Information is not provided in real time. Different datasets may have different reporting dates. Users should verify the latest available information independently.
+      </p>
+      <p class="small mb-0 text-muted">
+        Project Version: {{ app_version }} &nbsp;|&nbsp; Not affiliated with AMFI, SEBI, or any Asset Management Company. Users should independently verify information and consult a qualified financial professional before making investment decisions.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Data Status & Freshness Dashboard -->
+<div class="analytics-card mt-3" id="data-status">
+  <div class="analytics-card-header flex-wrap gap-2">
+    <span>Data Status &amp; Synchronization Freshness</span>
+    <span class="chip-badge m-0">{{ freshness.overall_status if freshness else 'Updated' }}</span>
+  </div>
+  {% if freshness %}
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Latest Successful Sync</div><div class="kpi-value" style="font-size:0.85rem;">{{ freshness.latest_successful_update or '—' }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Next Scheduled Sync</div><div class="kpi-value" style="font-size:0.85rem;">Daily {{ freshness.schedule.time }} {{ freshness.schedule.timezone }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Latest MF NAV Date</div><div class="kpi-value" style="font-size:0.9rem;">{{ freshness.latest_nav_date or '—' }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Latest Index Date (PRI)</div><div class="kpi-value" style="font-size:0.9rem;">{{ freshness.latest_index_date or '—' }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Latest AUM Date</div><div class="kpi-value" style="font-size:0.9rem;">{{ freshness.latest_aum_date or '—' }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Latest TER Date</div><div class="kpi-value" style="font-size:0.9rem;">{{ freshness.latest_ter_date or '—' }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Validated Indices</div><div class="kpi-value fmt-pos">{{ freshness.validated_indices_count }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Anomalies / Conflicts</div><div class="kpi-value">{{ freshness.anomalies_count }} / {{ freshness.conflicts_count }}</div></div></div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-compact">
+      <thead>
+        <tr>
+          <th>Source</th><th>Dataset Type</th><th>Frequency</th><th>Status</th><th>Last Sync</th><th>Latest Obs Date</th><th>Permissions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for key, src in freshness.sources.items() %}
+        <tr>
+          <td class="fw-semibold">{{ src.source_name }}</td>
+          <td>{{ src.dataset_type }}</td>
+          <td>{{ src.update_frequency }}</td>
+          <td><span class="chip-badge m-0">{{ src.status }}</span></td>
+          <td class="font-mono small">{{ src.last_successful_sync or '—' }}</td>
+          <td class="font-mono small">{{ src.latest_observation_date or '—' }}</td>
+          <td class="small text-muted">{{ src.permissions }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+

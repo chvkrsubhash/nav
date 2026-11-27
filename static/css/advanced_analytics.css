@@ -1,0 +1,112 @@
+/* ============================================================
+   Advanced Analytics & Formula Library Styles
+   ============================================================ */
+
+.sidebar-group-label {
+  font-size: 0.63rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 10px 10px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity 0.2s;
+}
+
+.sidebar.collapsed .sidebar-group-label {
+  opacity: 0;
+  height: 6px;
+  padding: 0;
+  margin: 0;
+}
+
+/* Correlation 7-tier diverging cells */
+.corr-vstrong-pos { background: #065F46 !important; color: #FFFFFF !important; font-weight: 600; }
+.corr-strong-pos  { background: #059669 !important; color: #FFFFFF !important; font-weight: 600; }
+.corr-mod-pos     { background: #A7F3D0 !important; color: #064E3B !important; font-weight: 600; }
+.corr-weak        { background: var(--bg-secondary) !important; color: var(--text-secondary) !important; }
+.corr-mod-neg     { background: #FECACA !important; color: #7F1D1D !important; font-weight: 600; }
+.corr-strong-neg  { background: #DC2626 !important; color: #FFFFFF !important; font-weight: 600; }
+.corr-vstrong-neg { background: #7F1D1D !important; color: #FFFFFF !important; font-weight: 600; }
+
+[data-theme="dark"] .corr-vstrong-pos { background: #064E3B !important; color: #6EE7B7 !important; }
+[data-theme="dark"] .corr-strong-pos  { background: #065F46 !important; color: #A7F3D0 !important; }
+[data-theme="dark"] .corr-mod-pos     { background: #0F2D22 !important; color: #34D399 !important; }
+[data-theme="dark"] .corr-mod-neg     { background: #2D1010 !important; color: #FCA5A5 !important; }
+[data-theme="dark"] .corr-strong-neg  { background: #450A0A !important; color: #FB7185 !important; }
+[data-theme="dark"] .corr-vstrong-neg { background: #7F1D1D !important; color: #FECACA !important; }
+
+/* Formula Library cards */
+.formula-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-bottom: 12px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+.formula-card:hover { border-color: var(--border-strong); }
+
+.formula-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  cursor: pointer;
+  background: var(--bg-card);
+  gap: 12px;
+}
+.formula-card-header:hover { background: var(--bg-secondary); }
+
+.formula-math-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin: 10px 0;
+  overflow-x: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.formula-plain {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: var(--accent-subtle);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.formula-cat-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.formula-cat-pill.active,
+.formula-cat-pill:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Simulation disclaimer callout */
+.sim-disclaimer {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+

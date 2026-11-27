@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Financial Formula Library | NAV Research{% endblock %}
+{% block page_title %}Financial Formula Library{% endblock %}
+
+{% block content %}
+<div class="analytics-card">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <input type="text" class="form-control form-control-sm" id="flSearch" placeholder="Search formulas, symbols, modules, or Python functions...">
+    </div>
+    <div class="col-md-7 d-flex flex-wrap gap-1 justify-content-md-end" id="flCatPills">
+      <button type="button" class="formula-cat-pill active" data-cat="ALL">All Categories</button>
+      {% for cat in registry.categories %}
+      <button type="button" class="formula-cat-pill" data-cat="{{ cat.id }}">{{ cat.id }}. {{ cat.name }}</button>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div id="flList">
+  {% for f in registry.formulas %}
+  <div class="formula-card" data-cat="{{ f.category }}" data-search="{{ (f.id + ' ' + f.name + ' ' + f.purpose + ' ' + f.plain_text + ' ' + f.module + ' ' + f.python_ref) | lower }}">
+    <div class="formula-card-header" data-bs-toggle="collapse" data-bs-target="#fBody{{ f.id }}">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="chip-badge m-0">{{ f.id }}</span>
+        <span class="fw-semibold">{{ f.name }}</span>
+        <span class="small text-muted">· {{ f.module }}</span>
+      </div>
+      <span class="small text-muted">v{{ f.version }} ▾</span>
+    </div>
+    <div class="collapse {% if loop.index <= 3 %}show{% endif %}" id="fBody{{ f.id }}">
+      <div class="px-3 pb-3 pt-1 border-top">
+        <p class="small mb-2 mt-2"><strong>Purpose:</strong> {{ f.purpose }}</p>
+
+        <div class="formula-math-box">
+          <div class="katex-expr" data-latex="{{ f.latex }}"></div>
+          <button type="button" class="btn btn-sm btn-outline-secondary copy-formula-btn" data-formula="{{ f.plain_text }}">Copy Formula</button>
+        </div>
+
+        <div class="mb-2"><span class="formula-plain">{{ f.plain_text }}</span></div>
+
+        <div class="row g-2 small mt-2">
+          <div class="col-md-6">
+            <strong>Variables:</strong>
+            <ul class="mb-1 ps-3">
+              {% for k, v in f.variables.items() %}
+              <li><code>{{ k }}</code>: {{ v }}</li>
+              {% endfor %}
+            </ul>
+            <div><strong>Units:</strong> {{ f.units }}</div>
+            <div><strong>Minimum Data:</strong> {{ f.min_data }}</div>
+          </div>
+          <div class="col-md-6">
+            <div><strong>Worked Example:</strong> {{ f.example }}</div>
+            <div class="mt-1"><strong>Interpretation:</strong> {{ f.interpretation }}</div>
+            <div class="mt-1"><strong>Assumptions:</strong> {{ f.assumptions }}</div>
+            <div class="mt-1 text-muted"><strong>Limitations:</strong> {{ f.limitations }}</div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top small">
+          <span>Python: <code>{{ f.python_ref }}</code></span>
+          <a href="{{ f.module_url }}" class="btn btn-sm btn-outline-primary">Open {{ f.module }} →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/formula_library.js') }}?v=20261127e"></script>
+{% endblock %}
+

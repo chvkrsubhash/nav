@@ -1,0 +1,87 @@
+{
+  "schedule": {
+    "frequency": "daily",
+    "time": "23:30",
+    "timezone": "Asia/Kolkata"
+  },
+  "sources": {
+    "amfi_nav_daily": {
+      "source_name": "AMFI Consolidated Daily NAV Feed",
+      "url": "https://portal.amfiindia.com/spages/NAVAll.txt",
+      "fallback_url": "https://www.amfiindia.com/spages/NAVAll.txt",
+      "dataset_type": "mutual_fund_nav",
+      "update_frequency": "daily",
+      "enabled": true,
+      "auto_fetch_permitted": true,
+      "permissions": "Publicly published by AMFI for mutual fund NAV tracking; personal research & attribution required.",
+      "attribution": "Association of Mutual Funds in India (AMFI)",
+      "rate_limit_seconds": 5,
+      "max_download_mb": 25,
+      "last_successful_sync": null,
+      "latest_observation_date": null,
+      "etag": null,
+      "last_modified": null,
+      "consecutive_failures": 0,
+      "suspended": false,
+      "status": "Manual update required"
+    },
+    "scheme_universe": {
+      "source_name": "AMFI Scheme Universe Snapshot (amfi_nav_master_latest1.parquet)",
+      "url": null,
+      "dataset_type": "scheme_metadata",
+      "update_frequency": "manual_or_authorized_snapshot",
+      "enabled": false,
+      "auto_fetch_permitted": false,
+      "permissions": "Manual local file import only; no automated remote redistribution endpoint configured.",
+      "attribution": "AMFI / Supplied Snapshot",
+      "rate_limit_seconds": 10,
+      "max_download_mb": 100,
+      "last_successful_sync": null,
+      "latest_observation_date": null,
+      "etag": null,
+      "last_modified": null,
+      "consecutive_failures": 0,
+      "suspended": false,
+      "status": "Automatic access disabled"
+    },
+    "scheme_details": {
+      "source_name": "Detailed Scheme Information (scheme_details_latest.csv.gz)",
+      "url": null,
+      "dataset_type": "scheme_details",
+      "update_frequency": "manual_or_authorized_snapshot",
+      "enabled": false,
+      "auto_fetch_permitted": false,
+      "permissions": "Manual local file import only; no automated remote redistribution endpoint configured.",
+      "attribution": "AMFI Scheme Summary Details",
+      "rate_limit_seconds": 10,
+      "max_download_mb": 150,
+      "last_successful_sync": null,
+      "latest_observation_date": null,
+      "etag": null,
+      "last_modified": null,
+      "consecutive_failures": 0,
+      "suspended": false,
+      "status": "Automatic access disabled"
+    },
+    "indian_indices": {
+      "source_name": "Indian Market Indices PRI (index_price_master.csv)",
+      "url": "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}",
+      "dataset_type": "market_indices_pri",
+      "update_frequency": "daily_trading_days",
+      "enabled": false,
+      "auto_fetch_permitted": false,
+      "permissions": "Yahoo Finance chart endpoint is disabled for automated bulk collection unless explicitly authorized; manual CSV import supported.",
+      "attribution": "Yahoo Finance (Price Return Index - PRI)",
+      "rate_limit_seconds": 2,
+      "max_download_mb": 10,
+      "last_successful_sync": null,
+      "latest_observation_date": null,
+      "etag": null,
+      "last_modified": null,
+      "consecutive_failures": 0,
+      "suspended": false,
+      "status": "Automatic access disabled"
+    }
+  }
+}
+

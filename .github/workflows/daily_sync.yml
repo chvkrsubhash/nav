@@ -1,0 +1,21 @@
+name: NAV Research Daily Sync
+
+on:
+  schedule:
+    # 11:30 PM IST = 18:00 UTC
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+jobs:
+  daily-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run centralized daily sync (validate-only / dry-run check)
+        run: python scripts/daily_sync.py --validate-only
+

@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Market Cycle Analysis | MF Analytics{% endblock %}
+{% block page_title %}07. Market Cycle Analysis{% endblock %}
+
+{% block content %}
+<div class="alert alert-info border small py-2">
+  <strong>Analytical Conventions:</strong> Correction (&ge;10% decline from peak), Bear Phase (&ge;20% decline from peak), Bull Phase (&ge;20% rise from trough). These are analytical conventions applied to selected reference funds, not predictions of future market phases.
+</div>
+
+<div class="analytics-card">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Reference Type</label>
+      <select class="form-select form-select-sm" id="mcType">
+        {% for ft in ref_funds.keys() %}
+        <option value="{{ ft }}" {% if ft == 'Index' %}selected{% endif %}>{{ ft }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Reference Category</label>
+      <select class="form-select form-select-sm" id="mcCat"></select>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Duration</label>
+      <div class="dur-seg" id="mcDurBtns">
+        {% for d in ['1Y','2Y','3Y','5Y','10Y','ALL','CUSTOM'] %}
+        <button type="button" class="dur-seg-btn {% if d == 'ALL' %}active{% endif %}" data-dur="{{ d }}">{{ d }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-md-2">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="mcRunBtn">Analyze Cycles</button>
+    </div>
+    <div class="col-md-3 mc-custom d-none">
+      <label class="form-label small fw-semibold">Start Date</label>
+      <input type="date" class="form-control form-control-sm" id="mcStart">
+    </div>
+    <div class="col-md-3 mc-custom d-none">
+      <label class="form-label small fw-semibold">End Date</label>
+      <input type="date" class="form-control form-control-sm" id="mcEnd">
+    </div>
+  </div>
+</div>
+
+<div id="mcError" class="alert alert-danger d-none"></div>
+
+<div id="mcResults" class="d-none">
+  <div class="row g-2 mb-3">
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">Reference Scheme</div><div class="fw-semibold small" id="mcSchemeName">-</div><div class="kpi-sub" id="mcPeriod">-</div></div></div>
+    <div class="col-md-2"><div class="kpi-card"><div class="kpi-label">Bear Phases (&ge;20%)</div><div class="kpi-value fmt-neg" id="mcBears">-</div></div></div>
+    <div class="col-md-2"><div class="kpi-card"><div class="kpi-label">Corrections (10-20%)</div><div class="kpi-value fmt-amber" id="mcCorrs">-</div></div></div>
+    <div class="col-md-2"><div class="kpi-card"><div class="kpi-label">Worst Decline</div><div class="kpi-value fmt-severe" id="mcWorst">-</div></div></div>
+    <div class="col-md-3"><div class="kpi-card"><div class="kpi-label">Time Below Peak</div><div class="kpi-value" id="mcBelowPeak">-</div></div></div>
+  </div>
+
+  <div class="analytics-card">
+    <div class="analytics-card-header"><span>Historical Adjusted NAV with Market Phases &amp; Peak/Trough Markers</span></div>
+    <div id="mcNavChart" class="chart-box"></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>Underwater Drawdown Chart (%)</span></div>
+        <div id="mcUnderwaterChart" class="chart-box"></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="analytics-card">
+        <div class="analytics-card-header"><span>₹10,000 Historical Investment Growth</span></div>
+        <div id="mcGrowthChart" class="chart-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="analytics-card">
+    <div class="analytics-card-header"><span>Market Cycle &amp; Recovery Summary</span></div>
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover table-compact">
+        <thead>
+          <tr>
+            <th>Cycle Type</th>
+            <th>Peak Date</th>
+            <th>Trough Date</th>
+            <th>Recovery / End Date</th>
+            <th class="text-end">Max Decline</th>
+            <th class="text-end">Recovery Days</th>
+            <th class="text-end">Total Duration (Days)</th>
+            <th class="text-end">Cycle Return</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="mcTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const REF_FUNDS = {{ ref_funds | tojson }};
+  let activeDur = "ALL";
+  const typeSel = document.getElementById("mcType");
+  const catSel = document.getElementById("mcCat");
+
+  function populateCats() {
+    const ft = typeSel.value;
+    catSel.innerHTML = "";
+    (REF_FUNDS[ft] || []).forEach((item) => {
+      const opt = document.createElement("option");
+      opt.value = item.scheme_code;
+      opt.textContent = item.category;
+      if (item.category === "Nifty 50") opt.selected = true;
+      catSel.appendChild(opt);
+    });
+  }
+  typeSel.addEventListener("change", populateCats);
+  populateCats();
+
+  document.querySelectorAll("#mcDurBtns button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#mcDurBtns button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeDur = btn.dataset.dur;
+      document.querySelectorAll(".mc-custom").forEach((el) => el.classList.toggle("d-none", activeDur !== "CUSTOM"));
+    });
+  });
+
+  async function runCycles() {
+    const errBox = document.getElementById("mcError");
+    const resBox = document.getElementById("mcResults");
+    errBox.classList.add("d-none");
+
+    const resp = await fetch("/api/market-cycles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ref_code: Number(catSel.value),
+        duration: activeDur,
+        start_date: document.getElementById("mcStart").value || null,
+        end_date: document.getElementById("mcEnd").value || null
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      errBox.textContent = data.error || "Failed to analyze market cycles.";
+      errBox.classList.remove("d-none");
+      resBox.classList.add("d-none");
+      return;
+    }
+
+    resBox.classList.remove("d-none");
+    document.getElementById("mcSchemeName").textContent = data.info.scheme_name;
+    document.getElementById("mcPeriod").textContent = `${data.start_date} to ${data.end_date}`;
+    document.getElementById("mcBears").textContent = data.summary.bear_phases;
+    document.getElementById("mcCorrs").textContent = data.summary.corrections;
+    document.getElementById("mcWorst").textContent = fmtPct(data.summary.worst_decline);
+    document.getElementById("mcBelowPeak").textContent = fmtPct(data.summary.time_below_peak_pct, true);
+
+    const markAreaData = (data.phases || []).map((p) => [
+      {
+        xAxis: p.start_date,
+        itemStyle: {
+          color: p.phase_type === "Bull Phase"
+            ? "rgba(5,150,105,0.09)"
+            : (p.phase_type === "Bear Phase" ? "rgba(229,72,77,0.13)" : "rgba(217,119,6,0.11)")
+        }
+      },
+      { xAxis: p.end_date }
+    ]);
+
+    const peakSet = new Set((data.cycles || []).map(c => c.peak_date));
+    const troughSet = new Set((data.cycles || []).map(c => c.trough_date));
+    const peakScatter = data.nav_chart.dates.map((d, i) => peakSet.has(d) ? data.nav_chart.values[i] : null);
+    const troughScatter = data.nav_chart.dates.map((d, i) => troughSet.has(d) ? data.nav_chart.values[i] : null);
+
+    ecLineChart("mcNavChart", [{
+      name: "Adjusted NAV",
+      dates: data.nav_chart.dates,
+      values: data.nav_chart.values,
+      color: ecTheme().accent,
+      area: false,
+      markArea: { silent: true, data: markAreaData }
+    }], {
+      yTitle: "Adjusted NAV (₹)",
+      yFormatter: v => "₹" + Number(v).toFixed(0),
+      valueFormatter: v => (v !== null && v !== undefined && !isNaN(Number(v))) ? "₹" + Number(v).toFixed(4) : "—",
+      zoom: true,
+      extraSeries: [
+        { name: "Cycle Peak", type: "scatter", symbol: "triangle", symbolSize: 9, itemStyle: { color: ecTheme().pos }, data: peakScatter },
+        { name: "Cycle Trough", type: "scatter", symbol: "triangle", symbolRotate: 180, symbolSize: 9, itemStyle: { color: ecTheme().neg }, data: troughScatter }
+      ]
+    });
+
+    ecLineChart("mcUnderwaterChart", [{
+      name: "Drawdown (%)",
+      dates: data.underwater_chart.dates,
+      values: data.underwater_chart.values,
+      color: ecTheme().neg,
+      area: true
+    }], {
+      yTitle: "Drawdown (%)",
+      yFormatter: v => Number(v).toFixed(0) + "%",
+      valueFormatter: v => Number(v).toFixed(2) + "%",
+      zoom: true
+    });
+
+    ecLineChart("mcGrowthChart", [{
+      name: "₹10,000 Value",
+      dates: data.growth_chart.dates,
+      values: data.growth_chart.values,
+      color: ecTheme().mint,
+      area: true
+    }], {
+      yTitle: "Investment Value (₹)",
+      yFormatter: v => fmtINR(v, 0),
+      valueFormatter: v => fmtINR(v, 2)
+    });
+
+    const tbody = document.getElementById("mcTableBody");
+    tbody.innerHTML = "";
+    (data.cycles || []).forEach((c) => {
+      const tr = document.createElement("tr");
+      const cells = [
+        [c.cycle_type, c.cycle_type === "Bear Phase" ? "fmt-neg" : "fmt-amber"],
+        [c.peak_date, ""],
+        [c.trough_date, ""],
+        [c.recovery_date || `${c.end_date} (Ongoing)`, ""],
+        [fmtPct(c.max_decline), `text-end ${mddColorClass(c.max_decline)}`],
+        [c.recovery_days !== null ? `${c.recovery_days} d` : "Not Recovered", "text-end"],
+        [`${c.total_duration_days} d`, "text-end"],
+        [fmtPct(c.cycle_return), `text-end ${returnColorClass(c.cycle_return)}`],
+        [c.recovery_status, c.recovery_status === "Recovered" ? "fmt-blue" : "fmt-amber"]
+      ];
+      cells.forEach(([txt, cls]) => {
+        const td = document.createElement("td");
+        td.className = cls;
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.getElementById("mcRunBtn").addEventListener("click", runCycles);
+  runCycles();
+})();
+</script>
+{% endblock %}
+

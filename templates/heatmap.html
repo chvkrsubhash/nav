@@ -1,0 +1,399 @@
+{% extends "base.html" %}
+{% block title %}Category Performance Heatmap | NAV Research{% endblock %}
+{% block page_title %}Category Performance Heatmap{% endblock %}
+
+{% block content %}
+<div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 mb-3">
+  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+  <span class="small" id="hmMethodBanner"><strong>Actual Category-Wide Aggregation:</strong> Historical performance grouped using available scheme classifications (Direct Growth / Regular Growth, deduplicated by fund ID, min 3 funds). Historical category changes may not be fully represented.</span>
+</div>
+
+<!-- Compact Filter Toolbar -->
+<div class="analytics-card">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label">Analysis Mode</label>
+      <select class="form-select form-select-sm" id="hmMode">
+        <option value="actual_category" selected>Actual Category-Wide</option>
+        <option value="reference">Reference Fund Mode (69)</option>
+      </select>
+    </div>
+    <div class="col-md-2 hm-actual-only">
+      <label class="form-label">Plan &amp; Metric</label>
+      <div class="d-flex gap-1">
+        <select class="form-select form-select-sm" id="hmPlanMode">
+          <option value="Direct" selected>Direct</option>
+          <option value="Regular">Regular</option>
+        </select>
+        <select class="form-select form-select-sm" id="hmMetric">
+          <option value="equal_weighted" selected>Equal-Wt</option>
+          <option value="median">Median</option>
+        </select>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Fund Type / Group</label>
+      <select class="form-select form-select-sm" id="hmType">
+        <option value="ALL">All Types</option>
+        {% for ft in ref_map.keys() %}
+        <option value="{{ ft }}">{{ ft }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 hm-ref-only d-none">
+      <label class="form-label">Categories</label>
+      <div class="slicer-wrap" id="hmSlicerWrap">
+        <button type="button" class="slicer-btn" id="hmSlicerBtn">
+          <span id="hmSlicerText" class="text-truncate">All Categories</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="slicer-panel" id="hmSlicerPanel">
+          <div class="slicer-header">
+            <input type="text" class="form-control form-control-sm" id="hmCatSearch" placeholder="Filter categories...">
+            <div class="slicer-actions">
+              <div class="d-flex gap-2">
+                <button type="button" id="hmSelectAll">Select all</button>
+                <span class="text-muted">·</span>
+                <button type="button" id="hmClearAll">Clear</button>
+              </div>
+              <span class="text-muted font-mono" id="hmCatCount">0 selected</span>
+            </div>
+          </div>
+          <div class="slicer-list" id="hmCatList"></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Start Year</label>
+      <input type="number" class="form-control form-control-sm font-mono" id="hmStartYear" placeholder="e.g. 2015">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">End Year</label>
+      <input type="number" class="form-control form-control-sm font-mono" id="hmEndYear" placeholder="e.g. 2026">
+    </div>
+    <div class="col-md-2 d-flex gap-2 ms-auto">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="hmRunBtn">Update Heatmap</button>
+    </div>
+  </div>
+</div>
+
+<!-- KPI Summary Strip -->
+<div class="row g-2 mb-3" id="hmSummaryCards">
+  <div class="col-6 col-md-2">
+    <div class="kpi-card">
+      <div class="kpi-label">Highest Return</div>
+      <div class="kpi-value fmt-pos" id="hmHighVal">—</div>
+      <div class="kpi-sub text-truncate" id="hmHighSub">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-2">
+    <div class="kpi-card">
+      <div class="kpi-label">Lowest Return</div>
+      <div class="kpi-value fmt-neg" id="hmLowVal">—</div>
+      <div class="kpi-sub text-truncate" id="hmLowSub">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-2">
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Period Return</div>
+      <div class="kpi-value" id="hmAvgVal">—</div>
+      <div class="kpi-sub" id="hmObsSub">—</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-2">
+    <div class="kpi-card">
+      <div class="kpi-label">Positive Rate</div>
+      <div class="kpi-value" id="hmPosRate">—</div>
+      <div class="kpi-sub">Share of positive cells</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="kpi-card">
+      <div class="kpi-label">Consistent Positive Categories</div>
+      <div class="small mt-1 d-flex flex-wrap gap-1" id="hmConsistent" style="max-height:58px;overflow-y:auto;">—</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Heatmap Card -->
+<div class="analytics-card">
+  <div class="analytics-card-header flex-wrap gap-2">
+    <div>
+      <span>Annual Adjusted NAV Returns (%)</span>
+      <span class="small ms-2">Blank cells = missing observations · Incomplete year marked YTD</span>
+    </div>
+    <div class="dur-seg" id="hmViewToggle">
+      <button type="button" class="dur-seg-btn active" data-view="chart">Heatmap Chart</button>
+      <button type="button" class="dur-seg-btn" data-view="table">Matrix Table</button>
+    </div>
+  </div>
+
+  <div id="hmEmpty" class="empty-state d-none">
+    <div class="empty-state-title">No heatmap observations</div>
+    <div class="empty-state-desc">Adjust your category or year range filters and click Update Heatmap.</div>
+  </div>
+
+  <div id="heatmapChart" class="chart-box" style="width:100%;min-height:560px;"></div>
+
+  <div id="heatmapTableWrap" class="table-responsive d-none" style="max-height:640px;">
+    <table class="table table-compact" id="heatmapMatrixTable">
+      <thead id="hmTableHead"></thead>
+      <tbody id="hmTableBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const REF_MAP = {{ ref_map | tojson }};
+  const typeSel = document.getElementById("hmType");
+  const catList = document.getElementById("hmCatList");
+  const catSearch = document.getElementById("hmCatSearch");
+  const slicerBtn = document.getElementById("hmSlicerBtn");
+  const slicerPanel = document.getElementById("hmSlicerPanel");
+  const slicerText = document.getElementById("hmSlicerText");
+  const catCount = document.getElementById("hmCatCount");
+  let lastData = null;
+  let activeView = "chart";
+  let selectedSet = new Set();
+
+  function updateSlicerSummary() {
+    const boxes = catList.querySelectorAll("input[type='checkbox']");
+    const total = boxes.length;
+    const checked = selectedSet.size;
+    catCount.textContent = `${checked} / ${total}`;
+    if (checked === 0) {
+      slicerText.textContent = "None selected (shows all)";
+    } else if (checked === total) {
+      slicerText.textContent = `All Categories (${total})`;
+    } else if (checked <= 2) {
+      slicerText.textContent = Array.from(selectedSet).join(", ");
+    } else {
+      slicerText.textContent = `${checked} of ${total} categories selected`;
+    }
+  }
+
+  function populateCats() {
+    const ft = typeSel.value;
+    catList.innerHTML = "";
+    selectedSet.clear();
+    Object.entries(REF_MAP).forEach(([t, cats]) => {
+      if (ft !== "ALL" && t !== ft) return;
+      Object.keys(cats).forEach((c) => {
+        selectedSet.add(c);
+        const label = document.createElement("label");
+        label.className = "slicer-item";
+        label.dataset.search = `${c} ${t}`.toLowerCase();
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.value = c;
+        cb.checked = true;
+        cb.addEventListener("change", () => {
+          if (cb.checked) selectedSet.add(c);
+          else selectedSet.delete(c);
+          updateSlicerSummary();
+        });
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = c;
+
+        const typeSpan = document.createElement("span");
+        typeSpan.className = "slicer-item-type";
+        typeSpan.textContent = t;
+
+        label.appendChild(cb);
+        label.appendChild(nameSpan);
+        label.appendChild(typeSpan);
+        catList.appendChild(label);
+      });
+    });
+    catSearch.value = "";
+    updateSlicerSummary();
+  }
+
+  typeSel.addEventListener("change", populateCats);
+  populateCats();
+
+  slicerBtn.addEventListener("click", () => {
+    const isOpen = slicerPanel.classList.toggle("open");
+    slicerBtn.classList.toggle("open", isOpen);
+    if (isOpen) catSearch.focus();
+  });
+
+  document.addEventListener("click", (e) => {
+    const wrap = document.getElementById("hmSlicerWrap");
+    if (wrap && !wrap.contains(e.target)) {
+      slicerPanel.classList.remove("open");
+      slicerBtn.classList.remove("open");
+    }
+  });
+
+  catSearch.addEventListener("input", () => {
+    const q = catSearch.value.trim().toLowerCase();
+    catList.querySelectorAll(".slicer-item").forEach((el) => {
+      el.style.display = !q || el.dataset.search.includes(q) ? "flex" : "none";
+    });
+  });
+
+  document.getElementById("hmSelectAll").addEventListener("click", () => {
+    catList.querySelectorAll("input[type='checkbox']").forEach((cb) => {
+      if (cb.closest(".slicer-item").style.display !== "none") {
+        cb.checked = true;
+        selectedSet.add(cb.value);
+      }
+    });
+    updateSlicerSummary();
+  });
+
+  document.getElementById("hmClearAll").addEventListener("click", () => {
+    catList.querySelectorAll("input[type='checkbox']").forEach((cb) => {
+      cb.checked = false;
+      selectedSet.delete(cb.value);
+    });
+    updateSlicerSummary();
+  });
+
+  document.querySelectorAll("#hmViewToggle button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#hmViewToggle button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeView = btn.dataset.view;
+      document.getElementById("heatmapChart").classList.toggle("d-none", activeView !== "chart");
+      document.getElementById("heatmapTableWrap").classList.toggle("d-none", activeView !== "table");
+      if (activeView === "chart") setTimeout(resizeAllECharts, 50);
+    });
+  });
+
+  function cellClass(v) {
+    if (v === null || v === undefined) return "hm-neutral";
+    if (v >= 25) return "hm-strong-pos";
+    if (v >= 10) return "hm-mod-pos";
+    if (v > 0) return "hm-weak-pos";
+    if (v > -10) return "hm-weak-neg";
+    if (v > -25) return "hm-mod-neg";
+    return "hm-strong-neg";
+  }
+
+  function renderMatrixTable(data) {
+    const thead = document.getElementById("hmTableHead");
+    const tbody = document.getElementById("hmTableBody");
+    thead.innerHTML = "";
+    tbody.innerHTML = "";
+
+    const trHead = document.createElement("tr");
+    const thCat = document.createElement("th");
+    thCat.textContent = "Category";
+    thCat.style.cssText = "position:sticky;left:0;z-index:12;min-width:200px;";
+    trHead.appendChild(thCat);
+
+    data.years.forEach((yr) => {
+      const th = document.createElement("th");
+      th.className = "text-end";
+      th.textContent = yr;
+      trHead.appendChild(th);
+    });
+    thead.appendChild(trHead);
+
+    data.categories.forEach((cat, rIdx) => {
+      const tr = document.createElement("tr");
+      const tdCat = document.createElement("td");
+      tdCat.textContent = cat;
+      tdCat.className = "fw-semibold";
+      tdCat.style.cssText = "position:sticky;left:0;z-index:5;background:var(--bg-card);border-right:1px solid var(--border);white-space:nowrap;";
+      tr.appendChild(tdCat);
+
+      data.matrix[rIdx].forEach((val) => {
+        const td = document.createElement("td");
+        td.className = `text-end font-mono ${cellClass(val)}`;
+        td.style.cssText = "min-width:66px;font-size:0.74rem;font-weight:600;";
+        td.textContent = val === null ? "—" : (val > 0 ? "+" : "") + val.toFixed(1) + "%";
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  const modeSel = document.getElementById("hmMode");
+  modeSel.addEventListener("change", () => {
+    const isActual = modeSel.value === "actual_category";
+    document.querySelectorAll(".hm-actual-only").forEach((el) => el.classList.toggle("d-none", !isActual));
+    document.querySelectorAll(".hm-ref-only").forEach((el) => el.classList.toggle("d-none", isActual));
+    document.getElementById("hmMethodBanner").innerHTML = isActual
+      ? "<strong>Actual Category-Wide Aggregation:</strong> Historical performance grouped using available scheme classifications (Direct Growth / Regular Growth, deduplicated by fund ID, min 3 funds). Historical category changes may not be fully represented."
+      : "<strong>Reference Fund Mode:</strong> Displays calendar-year adjusted NAV returns for the <strong>69 configured provisional reference funds</strong>, not category-wide averages or official sector indices.";
+  });
+
+  async function loadHeatmap() {
+    slicerPanel.classList.remove("open");
+    slicerBtn.classList.remove("open");
+    const selectedCats = Array.from(selectedSet);
+    const mode = modeSel.value;
+    const resp = await fetch("/api/heatmap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: mode,
+        plan_mode: document.getElementById("hmPlanMode").value,
+        metric: document.getElementById("hmMetric").value,
+        fund_type: typeSel.value,
+        categories: selectedCats.length ? selectedCats : null,
+        start_year: document.getElementById("hmStartYear").value || null,
+        end_year: document.getElementById("hmEndYear").value || null
+      })
+    });
+    const data = await resp.json();
+    lastData = data;
+    const s = data.summary || {};
+
+    document.getElementById("hmHighVal").textContent = s.highest ? fmtPct(s.highest.return_pct, true) : "N/A";
+    document.getElementById("hmHighSub").textContent = s.highest ? `${s.highest.category} (${s.highest.year})` : "—";
+    document.getElementById("hmLowVal").textContent = s.lowest ? fmtPct(s.lowest.return_pct, true) : "N/A";
+    document.getElementById("hmLowSub").textContent = s.lowest ? `${s.lowest.category} (${s.lowest.year})` : "—";
+    const avgEl = document.getElementById("hmAvgVal");
+    avgEl.textContent = s.average_return_pct !== undefined ? fmtPct(s.average_return_pct, true) : "N/A";
+    avgEl.className = `kpi-value ${returnColorClass(s.average_return_pct)}`;
+    document.getElementById("hmObsSub").textContent = s.total_observations ? `${s.total_observations} cell observations` : "—";
+    document.getElementById("hmPosRate").textContent = s.positive_return_rate !== undefined ? fmtPct(s.positive_return_rate, true) : "N/A";
+
+    const consEl = document.getElementById("hmConsistent");
+    consEl.innerHTML = "";
+    if (s.consistent_positive && s.consistent_positive.length > 0) {
+      s.consistent_positive.forEach((x) => {
+        const badge = document.createElement("span");
+        badge.className = "chip-badge";
+        badge.style.margin = "1px";
+        badge.textContent = `${x.category} (${x.observations}y)`;
+        consEl.appendChild(badge);
+      });
+    } else {
+      consEl.textContent = "None in selected range";
+    }
+
+    const emptyEl = document.getElementById("hmEmpty");
+    if (!data.categories || data.categories.length === 0) {
+      ecDispose("heatmapChart");
+      emptyEl.classList.remove("d-none");
+      document.getElementById("hmTableHead").innerHTML = "";
+      document.getElementById("hmTableBody").innerHTML = "";
+      return;
+    }
+    emptyEl.classList.add("d-none");
+
+    const h = Math.max(480, data.categories.length * 28 + 130);
+    const chartEl = document.getElementById("heatmapChart");
+    chartEl.style.height = h + "px";
+    chartEl.style.minHeight = h + "px";
+
+    ecHeatmapChart("heatmapChart", data.years, data.categories, data.matrix);
+    renderMatrixTable(data);
+    setTimeout(resizeAllECharts, 50);
+  }
+
+  document.getElementById("hmRunBtn").addEventListener("click", loadHeatmap);
+  loadHeatmap();
+})();
+</script>
+{% endblock %}

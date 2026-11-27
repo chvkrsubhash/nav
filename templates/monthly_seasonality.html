@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Monthly Seasonality Analysis | NAV Research{% endblock %}
+{% block page_title %}Monthly Seasonality Analysis{% endblock %}
+
+{% block content %}
+<div class="alert alert-info py-2 px-3 small mb-3">
+  <strong>Methodology Note:</strong> Uses completed month-end observations within 7 calendar days of month-end. Missing months remain unavailable and interrupt streaks. Historical seasonality does not establish that any calendar month is suitable for future investment.
+</div>
+
+<div class="analytics-card">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label">Mutual Fund Scheme</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="msSchemeInput" placeholder="Search scheme name or code...">
+        <div class="search-results-list" id="msSchemeResults"></div>
+      </div>
+      <div class="small text-primary mt-1 text-truncate" id="msSchemeLabel">Not selected</div>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Optional Reference Fund</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="msRefInput" placeholder="Optional reference fund...">
+        <div class="search-results-list" id="msRefResults"></div>
+      </div>
+      <div class="small text-muted mt-1 text-truncate" id="msRefLabel">None</div>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label">Start Yr</label>
+      <input type="number" class="form-control form-control-sm font-mono" id="msStartYear" placeholder="2010">
+    </div>
+    <div class="col-md-1">
+      <label class="form-label">End Yr</label>
+      <input type="number" class="form-control form-control-sm font-mono" id="msEndYear" placeholder="2026">
+    </div>
+    <div class="col-md-3 d-flex gap-2 align-items-end">
+      <div class="flex-grow-1">
+        <label class="form-label">Duration</label>
+        <select class="form-select form-select-sm" id="msDur">
+          <option value="ALL" selected>ALL</option>
+          <option value="10Y">10Y</option>
+          <option value="5Y">5Y</option>
+          <option value="3Y">3Y</option>
+          <option value="1Y">1Y</option>
+          <option value="CUSTOM">CUSTOM</option>
+        </select>
+      </div>
+      <button type="button" class="btn btn-sm btn-primary" id="msRunBtn">Analyze</button>
+    </div>
+    <div class="col-md-2 ms-custom d-none">
+      <label class="form-label">Custom Start</label>
+      <input type="date" class="form-control form-control-sm" id="msCustomStart">
+    </div>
+    <div class="col-md-2 ms-custom d-none">
+      <label class="form-label">Custom End</label>
+      <input type="date" class="form-control form-control-sm" id="msCustomEnd">
+    </div>
+  </div>
+</div>
+
+<div id="msError" class="alert alert-danger d-none"></div>
+
+<div id="msResults" class="d-none">
+  <!-- 15 Summary Cards -->
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Best Month &amp; Year</div><div class="kpi-value fmt-blue" id="msBestMY">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Best Monthly Return</div><div class="kpi-value fmt-pos" id="msBestRet">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Worst Month &amp; Year</div><div class="kpi-value fmt-amber" id="msWorstMY">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Worst Monthly Return</div><div class="kpi-value fmt-neg" id="msWorstRet">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Most Consistent Mo.</div><div class="kpi-value fmt-blue" id="msMostCons">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Most Cons. Win Rate</div><div class="kpi-value fmt-pos" id="msMostWR">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Least Consistent Mo.</div><div class="kpi-value fmt-amber" id="msLeastCons">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Least Cons. Win Rate</div><div class="kpi-value fmt-neg" id="msLeastWR">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Avg Monthly Return</div><div class="kpi-value" id="msAvgRet">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Median Monthly Ret.</div><div class="kpi-value" id="msMedRet">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Monthly Volatility</div><div class="kpi-value" id="msVol">—</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="kpi-card"><div class="kpi-label">Winning Months %</div><div class="kpi-value" id="msWinPct">—</div></div></div>
+    <div class="col-6 col-md-4"><div class="kpi-card"><div class="kpi-label">Longest Positive Streak</div><div class="kpi-value fmt-pos" id="msPosStreak">—</div></div></div>
+    <div class="col-6 col-md-4"><div class="kpi-card"><div class="kpi-label">Longest Negative Streak</div><div class="kpi-value fmt-neg" id="msNegStreak">—</div></div></div>
+    <div class="col-12 col-md-4"><div class="kpi-card"><div class="kpi-label">Valid Monthly Observations</div><div class="kpi-value" id="msObsCount">—</div></div></div>
+  </div>
+
+  <!-- Year x Month Heatmap -->
+  <div class="analytics-card">
+    <div class="analytics-card-header"><span>1. Year-by-Month Return Heatmap (%)</span><span class="small">Blank cells = missing observations</span></div>
+    <div id="msHeatmapChart" class="chart-box" style="min-height:440px;"></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>2. Average Return by Calendar Month</span></div><div id="msAvgChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>3. Median Return by Calendar Month</span></div><div id="msMedChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>4. Positive Return Frequency by Month</span></div><div id="msWinChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>5. Monthly Return Distribution</span></div><div id="msDistChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>6. Best &amp; Worst Historical Months</span></div><div id="msExtremesChart" class="chart-box"></div></div></div>
+    <div class="col-lg-6"><div class="analytics-card"><div class="analytics-card-header"><span>7. Fund vs Reference Seasonality</span></div><div id="msRefChart" class="chart-box"></div></div></div>
+  </div>
+
+  <!-- Calendar Month Table -->
+  <div class="analytics-card">
+    <div class="analytics-card-header"><span>Calendar-Month Statistics (Jan – Dec)</span><span class="small">Requires &ge; 3 observations for consistency ranking</span></div>
+    <div class="table-responsive">
+      <table class="table table-compact">
+        <thead>
+          <tr>
+            <th>Month</th><th class="text-end">Obs (n)</th><th class="text-end">Pos</th><th class="text-end">Neg</th><th class="text-end">Zero</th>
+            <th class="text-end">Avg Ret</th><th class="text-end">Median Ret</th><th class="text-end">Max Ret</th><th class="text-end">Min Ret</th>
+            <th class="text-end">Std Dev</th><th class="text-end">Win Rate</th>
+          </tr>
+        </thead>
+        <tbody id="msCalBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/monthly_seasonality.js') }}?v=20261127e"></script>
+{% endblock %}
+

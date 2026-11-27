@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block title %}Compare Mutual Funds | MF Analytics{% endblock %}
+{% block page_title %}01. Compare Mutual Funds{% endblock %}
+
+{% block content %}
+<div class="analytics-card">
+  <div class="analytics-card-header">
+    <span>Select Funds (Max 7 Schemes + Optional Reference Fund)</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="clearAllBtn">Clear All</button>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Add Mutual Fund Scheme (Name or Code)</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="fundSearchInput" placeholder="Type scheme name or scheme code...">
+        <div class="search-results-list" id="fundSearchResults"></div>
+      </div>
+      <div id="selectedFundsChips" class="mt-2"></div>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Optional Reference Fund (Name or Code)</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="refSearchInput" placeholder="Search optional reference fund...">
+        <div class="search-results-list" id="refSearchResults"></div>
+      </div>
+      <div id="selectedRefChip" class="mt-2"></div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Optional Market Index (PRI)</label>
+      <select class="form-select form-select-sm" id="compareIndexSelect">
+        <option value="">None</option>
+        {% for ix in indices or [] %}
+        <option value="{{ ix.index_id }}">{{ ix.index_name }} (PRI)</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <hr class="my-3">
+
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Duration</label>
+      <div class="dur-seg" id="durationBtns">
+        {% for d in ['1M','3M','6M','1Y','2Y','3Y','5Y','10Y','ALL','CUSTOM'] %}
+        <button type="button" class="dur-seg-btn {% if d == '1Y' %}active{% endif %}" data-dur="{{ d }}">{{ d }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-md-2 custom-date-wrap d-none">
+      <label class="form-label small fw-semibold">Start Date</label>
+      <input type="date" class="form-control form-control-sm" id="customStart">
+    </div>
+    <div class="col-md-2 custom-date-wrap d-none">
+      <label class="form-label small fw-semibold">End Date</label>
+      <input type="date" class="form-control form-control-sm" id="customEnd">
+    </div>
+    <div class="col-md-2 ms-auto text-end d-flex gap-1">
+      <button type="button" class="btn btn-sm btn-primary flex-grow-1" id="runCompareBtn">Compare</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" id="comparePdfBtn" title="Export PDF">PDF</button>
+    </div>
+  </div>
+</div>
+
+<div id="compareError" class="alert alert-danger d-none"></div>
+
+<div id="compareResults" class="d-none">
+  <div class="analytics-card">
+    <div class="analytics-card-header">
+      <span>Normalized Investment Growth (₹10,000 Initial Investment)</span>
+      <span class="small text-muted" id="commonPeriodLabel"></span>
+    </div>
+    <div id="growthChart" class="chart-box"></div>
+  </div>
+
+  <div class="analytics-card">
+    <div class="analytics-card-header">
+      <span>Historical Adjusted NAV Comparison</span>
+      <span class="small text-muted">Note: Raw NAV values do not indicate whether a fund is cheaper or performs better.</span>
+    </div>
+    <div id="navChart" class="chart-box"></div>
+  </div>
+
+  <div class="analytics-card">
+    <div class="analytics-card-header">
+      <span>Historical Performance Summary</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover table-compact">
+        <thead>
+          <tr>
+            <th>Scheme Name</th>
+            <th class="text-end">Starting NAV</th>
+            <th class="text-end">Ending NAV</th>
+            <th class="text-end">Initial Inv.</th>
+            <th class="text-end">Final Value</th>
+            <th class="text-end">Gain / Loss (₹)</th>
+            <th class="text-end">Total Return</th>
+            <th class="text-end">CAGR (&ge;1Y)</th>
+            <th>Available Historical Coverage</th>
+          </tr>
+        </thead>
+        <tbody id="compareTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const MAX_FUNDS = 7;
+  let selectedFunds = [];
+  let selectedRef = null;
+  let activeDur = "1Y";
+
+  const chipsWrap = document.getElementById("selectedFundsChips");
+  const refWrap = document.getElementById("selectedRefChip");
+  const errBox = document.getElementById("compareError");
+  const resBox = document.getElementById("compareResults");
+
+  function renderChips() {
+    chipsWrap.innerHTML = "";
+    selectedFunds.forEach((f) => {
+      const span = document.createElement("span");
+      span.className = "chip-badge";
+      span.textContent = `${f.scheme_name} (${f.scheme_code})`;
+      const btn = document.createElement("button");
+      btn.className = "chip-remove";
+      btn.textContent = "×";
+      btn.addEventListener("click", () => {
+        selectedFunds = selectedFunds.filter((x) => x.scheme_code !== f.scheme_code);
+        renderChips();
+      });
+      span.appendChild(btn);
+      chipsWrap.appendChild(span);
+    });
+
+    refWrap.innerHTML = "";
+    if (selectedRef) {
+      const span = document.createElement("span");
+      span.className = "chip-badge";
+      span.style.background = "#CCFBF1";
+      span.style.borderColor = "#99F6E4";
+      span.style.color = "#0F766E";
+      span.textContent = `Ref: ${selectedRef.scheme_name} (${selectedRef.scheme_code})`;
+      const btn = document.createElement("button");
+      btn.className = "chip-remove";
+      btn.style.color = "#0F766E";
+      btn.textContent = "×";
+      btn.addEventListener("click", () => {
+        selectedRef = null;
+        renderChips();
+      });
+      span.appendChild(btn);
+      refWrap.appendChild(span);
+    }
+  }
+
+  attachFundSearch(document.getElementById("fundSearchInput"), document.getElementById("fundSearchResults"), (item) => {
+    if (selectedFunds.some((x) => x.scheme_code === item.scheme_code)) return;
+    if (selectedFunds.length >= MAX_FUNDS) {
+      alert(`Maximum ${MAX_FUNDS} schemes can be compared at once.`);
+      return;
+    }
+    selectedFunds.push(item);
+    document.getElementById("fundSearchInput").value = "";
+    renderChips();
+  });
+
+  attachFundSearch(document.getElementById("refSearchInput"), document.getElementById("refSearchResults"), (item) => {
+    selectedRef = item;
+    document.getElementById("refSearchInput").value = "";
+    renderChips();
+  });
+
+  document.getElementById("clearAllBtn").addEventListener("click", () => {
+    selectedFunds = [];
+    selectedRef = null;
+    renderChips();
+    resBox.classList.add("d-none");
+    errBox.classList.add("d-none");
+  });
+
+  document.querySelectorAll("#durationBtns button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#durationBtns button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeDur = btn.dataset.dur;
+      document.querySelectorAll(".custom-date-wrap").forEach((el) => {
+        el.classList.toggle("d-none", activeDur !== "CUSTOM");
+      });
+    });
+  });
+
+  let lastCompareData = null;
+
+  document.getElementById("runCompareBtn").addEventListener("click", async () => {
+    errBox.classList.add("d-none");
+    if (selectedFunds.length === 0) {
+      errBox.textContent = "Please select at least one mutual fund scheme.";
+      errBox.classList.remove("d-none");
+      return;
+    }
+    const resp = await fetch("/api/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scheme_codes: selectedFunds.map((f) => f.scheme_code),
+        reference_code: selectedRef ? selectedRef.scheme_code : null,
+        index_id: document.getElementById("compareIndexSelect").value || null,
+        duration: activeDur,
+        start_date: document.getElementById("customStart").value || null,
+        end_date: document.getElementById("customEnd").value || null
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      errBox.textContent = data.error || "Comparison failed.";
+      errBox.classList.remove("d-none");
+      resBox.classList.add("d-none");
+      return;
+    }
+    lastCompareData = data;
+
+    resBox.classList.remove("d-none");
+    document.getElementById("commonPeriodLabel").textContent =
+      data.common_start_date ? `Common Period: ${data.common_start_date} to ${data.common_end_date}` : "";
+
+    ecLineChart("growthChart", data.growth_chart, {
+      yTitle: "Value (₹)",
+      yFormatter: v => fmtINR(v, 0),
+      valueFormatter: v => fmtINR(v, 2),
+      area: data.growth_chart.length <= 2
+    });
+
+    ecLineChart("navChart", data.nav_chart, {
+      yTitle: "Adjusted NAV (₹)",
+      yFormatter: v => "₹" + Number(v).toFixed(0),
+      valueFormatter: v => "₹" + Number(v).toFixed(4),
+      zoom: true,
+      area: false
+    });
+
+    const tbody = document.getElementById("compareTableBody");
+    tbody.innerHTML = "";
+    data.table.forEach((r) => {
+      const tr = document.createElement("tr");
+      const nameTd = document.createElement("td");
+      nameTd.textContent = r.is_reference ? `${r.scheme_name} (Reference)` : r.scheme_name;
+      if (r.is_reference) nameTd.className = "fw-semibold";
+      tr.appendChild(nameTd);
+
+      const cells = [
+        { val: fmtNum(r.start_nav, 4), cls: "text-end" },
+        { val: fmtNum(r.end_nav, 4), cls: "text-end" },
+        { val: fmtINR(r.initial_investment, 0), cls: "text-end" },
+        { val: fmtINR(r.final_value, 2), cls: "text-end fw-semibold" },
+        { val: fmtINR(r.gain_loss, 2), cls: `text-end ${returnColorClass(r.gain_loss)}` },
+        { val: fmtPct(r.total_return), cls: `text-end ${returnColorClass(r.total_return)}` },
+        { val: fmtPct(r.cagr), cls: `text-end ${returnColorClass(r.cagr)}` },
+        { val: r.coverage, cls: "small text-muted" }
+      ];
+      cells.forEach((c) => {
+        const td = document.createElement("td");
+        td.className = c.cls;
+        td.textContent = c.val;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  });
+
+  document.getElementById("comparePdfBtn").addEventListener("click", async () => {
+    if (!lastCompareData) {
+      errBox.textContent = "Run a comparison first before exporting PDF.";
+      errBox.classList.remove("d-none");
+      return;
+    }
+    const resp = await fetch("/api/compare/export/pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lastCompareData)
+    });
+    if (!resp.ok) return;
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "comparison_report.pdf"; a.click();
+    URL.revokeObjectURL(url);
+  });
+})();
+</script>
+{% endblock %}
+

@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Investment Calculators | MF Analytics{% endblock %}
+{% block page_title %}08. Investment Calculators (SIP, Lump Sum &amp; SWP){% endblock %}
+
+{% block content %}
+<div class="analytics-card">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <ul class="nav nav-pills nav-sm" id="calcTypeTabs">
+      <li class="nav-item"><button class="nav-link active btn-sm" data-calc="sip">SIP Calculator</button></li>
+      <li class="nav-item"><button class="nav-link btn-sm" data-calc="lumpsum">Lump Sum Calculator</button></li>
+      <li class="nav-item"><button class="nav-link btn-sm" data-calc="swp">SWP Calculator</button></li>
+    </ul>
+    <div class="btn-group btn-group-sm" id="calcModeBtns">
+      <button type="button" class="btn btn-outline-primary active" data-mode="hypothetical">Hypothetical Expected Return</button>
+      <button type="button" class="btn btn-outline-primary" data-mode="historical">Historical NAV Simulation</button>
+    </div>
+  </div>
+
+  <div class="row g-2 align-items-end">
+    <!-- Historical scheme selector -->
+    <div class="col-md-4 calc-hist d-none">
+      <label class="form-label small fw-semibold">Mutual Fund Scheme</label>
+      <div class="search-dropdown-wrap">
+        <input type="text" class="form-control form-control-sm" id="calcSchemeInput" placeholder="Search scheme...">
+        <div class="search-results-list" id="calcSchemeResults"></div>
+      </div>
+    </div>
+    <div class="col-md-2 calc-hist d-none">
+      <label class="form-label small fw-semibold">Start Date</label>
+      <input type="date" class="form-control form-control-sm" id="calcStartDate" value="2020-01-01">
+    </div>
+    <div class="col-md-2 calc-hist d-none">
+      <label class="form-label small fw-semibold">End Date</label>
+      <input type="date" class="form-control form-control-sm" id="calcEndDate" value="{{ meta.max_date or '2025-12-31' }}">
+    </div>
+
+    <!-- Amounts -->
+    <div class="col-md-2 calc-sip-only">
+      <label class="form-label small fw-semibold">Monthly Inv. (₹)</label>
+      <input type="number" class="form-control form-control-sm" id="calcMonthlyAmt" value="10000">
+    </div>
+    <div class="col-md-2 calc-init-only d-none">
+      <label class="form-label small fw-semibold">Initial Inv. (₹)</label>
+      <input type="number" class="form-control form-control-sm" id="calcInitialAmt" value="100000">
+    </div>
+    <div class="col-md-2 calc-swp-only d-none">
+      <label class="form-label small fw-semibold">Monthly Withdrawal (₹)</label>
+      <input type="number" class="form-control form-control-sm" id="calcWithdrawAmt" value="5000">
+    </div>
+
+    <!-- Hypothetical params -->
+    <div class="col-md-2 calc-hypo">
+      <label class="form-label small fw-semibold">Duration (Years)</label>
+      <input type="number" class="form-control form-control-sm" id="calcYears" value="10" min="1" max="50">
+    </div>
+    <div class="col-md-2 calc-hypo">
+      <label class="form-label small fw-semibold">Expected Return (% p.a.)</label>
+      <input type="number" step="0.1" class="form-control form-control-sm" id="calcExpRet" value="12">
+    </div>
+    <div class="col-md-2 calc-hypo calc-sip-only">
+      <label class="form-label small fw-semibold">Contribution Timing</label>
+      <select class="form-select form-select-sm" id="calcTiming">
+        <option value="beginning">Beginning of Month</option>
+        <option value="end">End of Month</option>
+      </select>
+    </div>
+
+    <div class="col-md-2 ms-auto d-flex gap-1">
+      <button type="button" class="btn btn-sm btn-primary flex-grow-1" id="calcRunBtn">Calculate</button>
+      <button type="button" class="btn btn-sm btn-outline-success" id="calcCsvBtn" title="Download CSV">CSV</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" id="calcPdfBtn" title="Download PDF">PDF</button>
+    </div>
+  </div>
+</div>
+
+<div id="calcError" class="alert alert-danger d-none"></div>
+
+<div id="calcResults" class="d-none">
+  <div class="alert alert-secondary small py-2" id="calcModeBanner"></div>
+  <div class="row g-2 mb-3" id="calcKpis"></div>
+
+  <div class="analytics-card">
+    <div class="analytics-card-header"><span id="calcChartTitle">Investment Projection</span></div>
+    <div id="calcChart" class="chart-box"></div>
+  </div>
+
+  <div class="analytics-card">
+    <div class="analytics-card-header"><span id="calcTableTitle">Schedule / Breakdown</span></div>
+    <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
+      <table class="table table-bordered table-hover table-compact">
+        <thead id="calcTableHead"></thead>
+        <tbody id="calcTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  let calcType = "sip";
+  let calcMode = "hypothetical";
+  let selectedScheme = null;
+
+  function syncVisibility() {
+    document.querySelectorAll(".calc-hypo").forEach((el) => el.classList.toggle("d-none", calcMode !== "hypothetical"));
+    document.querySelectorAll(".calc-hist").forEach((el) => el.classList.toggle("d-none", calcMode !== "historical"));
+    document.querySelectorAll(".calc-sip-only").forEach((el) => el.classList.toggle("d-none", calcType !== "sip" || (el.classList.contains("calc-hypo") && calcMode !== "hypothetical")));
+    document.querySelectorAll(".calc-init-only").forEach((el) => el.classList.toggle("d-none", calcType === "sip"));
+    document.querySelectorAll(".calc-swp-only").forEach((el) => el.classList.toggle("d-none", calcType !== "swp"));
+  }
+
+  document.querySelectorAll("#calcTypeTabs button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#calcTypeTabs button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      calcType = btn.dataset.calc;
+      if (calcType === "swp") document.getElementById("calcInitialAmt").value = "1000000";
+      syncVisibility();
+    });
+  });
+
+  document.querySelectorAll("#calcModeBtns button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#calcModeBtns button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      calcMode = btn.dataset.mode;
+      syncVisibility();
+    });
+  });
+
+  attachFundSearch(document.getElementById("calcSchemeInput"), document.getElementById("calcSchemeResults"), (item) => {
+    selectedScheme = item.scheme_code;
+    document.getElementById("calcSchemeInput").value = `${item.scheme_name} (${item.scheme_code})`;
+  });
+
+  function buildPayload() {
+    return {
+      calculator: calcType,
+      mode: calcMode,
+      scheme_code: selectedScheme,
+      start_date: document.getElementById("calcStartDate").value,
+      end_date: document.getElementById("calcEndDate").value,
+      monthly_amount: Number(document.getElementById("calcMonthlyAmt").value),
+      initial_amount: Number(document.getElementById("calcInitialAmt").value),
+      monthly_withdrawal: Number(document.getElementById("calcWithdrawAmt").value),
+      years: Number(document.getElementById("calcYears").value),
+      expected_return: Number(document.getElementById("calcExpRet").value),
+      contribution_timing: document.getElementById("calcTiming").value
+    };
+  }
+
+  async function runCalc() {
+    const errBox = document.getElementById("calcError");
+    const resBox = document.getElementById("calcResults");
+    errBox.classList.add("d-none");
+
+    const resp = await fetch("/api/calculators/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildPayload())
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      errBox.textContent = data.error || "Calculation error.";
+      errBox.classList.remove("d-none");
+      resBox.classList.add("d-none");
+      return;
+    }
+
+    resBox.classList.remove("d-none");
+    document.getElementById("calcModeBanner").textContent =
+      data.mode === "historical"
+        ? `Historical NAV-Based Simulation for ${data.scheme_name} (${data.scheme_code}). Past performance does not guarantee future results.`
+        : `Hypothetical Expected-Return Estimate (${data.expected_annual_return_pct}% p.a.${data.contribution_timing ? ", contributions at " + data.contribution_timing + " of month" : ""}). Not a guaranteed outcome.`;
+
+    const kpiWrap = document.getElementById("calcKpis");
+    kpiWrap.innerHTML = "";
+    const addKpi = (lbl, val, cls = "") => {
+      const col = document.createElement("div");
+      col.className = "col-6 col-md-3";
+      col.innerHTML = `<div class="kpi-card"><div class="kpi-label"></div><div class="kpi-value ${cls}"></div></div>`;
+      col.querySelector(".kpi-label").textContent = lbl;
+      col.querySelector(".kpi-value").textContent = val;
+      kpiWrap.appendChild(col);
+    };
+
+    const thead = document.getElementById("calcTableHead");
+    const tbody = document.getElementById("calcTableBody");
+    thead.innerHTML = "";
+    tbody.innerHTML = "";
+
+    if (data.mode === "hypothetical") {
+      if (data.calculator === "SIP" || data.calculator === "Lump Sum") {
+        const inv = data.total_invested ?? data.initial_investment;
+        addKpi("Total Invested", fmtINR(inv, 0));
+        addKpi("Estimated Value", fmtINR(data.estimated_value, 0), "fmt-blue");
+        addKpi("Estimated Gain", fmtINR(data.estimated_gain, 0), returnColorClass(data.estimated_gain));
+        if (data.total_return_pct !== undefined) addKpi("Total Return", fmtPct(data.total_return_pct, true), returnColorClass(data.total_return_pct));
+
+        const rows = data.yearly_breakdown || [];
+        ecBarChart("calcChart",
+          rows.map((r) => `Yr ${r.year}`),
+          [
+            { name: "Invested", stack: "total", values: rows.map((r) => r.invested), color: ecTheme().muted },
+            { name: "Estimated Gain", stack: "total", values: rows.map((r) => r.gain), color: ecTheme().pos }
+          ],
+          { yTitle: "Amount (₹)", yFormatter: v => fmtINR(v, 0), valueFormatter: v => fmtINR(v, 0) }
+        );
+
+        thead.innerHTML = "<tr><th>Year</th><th class='text-end'>Invested (₹)</th><th class='text-end'>Estimated Value (₹)</th><th class='text-end'>Estimated Gain (₹)</th></tr>";
+        rows.forEach((r) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>Year ${r.year}</td><td class='text-end'>${fmtINR(r.invested, 0)}</td><td class='text-end fw-semibold'>${fmtINR(r.value, 0)}</td><td class='text-end ${returnColorClass(r.gain)}'>${fmtINR(r.gain, 0)}</td>`;
+          tbody.appendChild(tr);
+        });
+      } else {
+        addKpi("Initial Investment", fmtINR(data.initial_investment, 0));
+        addKpi("Total Withdrawals", fmtINR(data.total_withdrawals, 0), "fmt-blue");
+        addKpi("Remaining Value", fmtINR(data.remaining_value, 0));
+        addKpi("Depletion Month", data.depletion_month ? `Month ${data.depletion_month}` : "Not Depleted", data.depletion_month ? "fmt-amber" : "fmt-pos");
+
+        const rows = data.schedule || [];
+        ecLineChart("calcChart", [{
+          name: "Remaining Balance", dates: rows.map((r) => `M${r.month}`), values: rows.map((r) => r.closing_balance), color: ecTheme().accent
+        }], { yTitle: "Balance (₹)", yFormatter: v => fmtINR(v, 0), valueFormatter: v => fmtINR(v, 0), area: true });
+
+        thead.innerHTML = "<tr><th>Month</th><th class='text-end'>Opening</th><th class='text-end'>Interest</th><th class='text-end'>Withdrawal</th><th class='text-end'>Closing</th></tr>";
+        rows.forEach((r) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${r.month}</td><td class='text-end'>${fmtINR(r.opening_balance, 0)}</td><td class='text-end'>${fmtINR(r.interest_earned, 0)}</td><td class='text-end'>${fmtINR(r.withdrawal, 0)}</td><td class='text-end fw-semibold'>${fmtINR(r.closing_balance, 0)}</td>`;
+          tbody.appendChild(tr);
+        });
+      }
+    } else {
+      addKpi("Total Invested", fmtINR(data.total_invested, 0));
+      addKpi("Total Withdrawals", fmtINR(data.total_withdrawals, 0));
+      addKpi("Final Value", fmtINR(data.final_value, 2), "fmt-blue");
+      addKpi("Gain / Loss", fmtINR(data.gain_loss, 2), returnColorClass(data.gain_loss));
+      addKpi("Remaining Units", fmtNum(data.remaining_units, 4));
+      addKpi("XIRR", data.xirr !== null ? fmtPct(data.xirr) : "N/A", returnColorClass(data.xirr));
+
+      if (data.growth_dates) {
+        ecLineChart("calcChart", [{
+          name: "Portfolio Value", dates: data.growth_dates, values: data.growth_values, color: ecTheme().mint
+        }], { yTitle: "Market Value (₹)", yFormatter: v => fmtINR(v, 0), valueFormatter: v => fmtINR(v, 2), area: true });
+      } else {
+        const txs = data.transactions || [];
+        ecLineChart("calcChart", [{
+          name: "Market Value", dates: txs.map((t) => t.transaction_date), values: txs.map((t) => t.market_value), color: ecTheme().accent
+        }], { yTitle: "Market Value (₹)", yFormatter: v => fmtINR(v, 0), valueFormatter: v => fmtINR(v, 2), area: true });
+      }
+
+      thead.innerHTML = "<tr><th>Tx Date</th><th>Type</th><th class='text-end'>Amount (₹)</th><th class='text-end'>NAV</th><th class='text-end'>Units</th><th class='text-end'>Cum. Units</th><th class='text-end'>Market Value (₹)</th></tr>";
+      (data.transactions || []).forEach((t) => {
+        const tr = document.createElement("tr");
+        [t.transaction_date, t.type, fmtINR(t.amount, 2), fmtNum(t.nav, 4), fmtNum(t.units, 4), fmtNum(t.cumulative_units, 4), fmtINR(t.market_value, 2)].forEach((v, idx) => {
+          const td = document.createElement("td");
+          if (idx >= 2) td.className = "text-end";
+          td.textContent = v;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+  }
+
+  async function downloadFile(endpoint, filename) {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildPayload())
+    });
+    if (!resp.ok) {
+      const err = await resp.json();
+      alert(err.error || "Export failed.");
+      return;
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById("calcRunBtn").addEventListener("click", runCalc);
+  document.getElementById("calcCsvBtn").addEventListener("click", () => downloadFile("/api/calculators/export/csv", "calculator_report.csv"));
+  document.getElementById("calcPdfBtn").addEventListener("click", () => downloadFile("/api/calculators/export/pdf", "calculator_report.pdf"));
+  syncVisibility();
+})();
+</script>
+{% endblock %}
+

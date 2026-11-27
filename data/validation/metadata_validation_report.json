@@ -1,0 +1,33 @@
+{
+  "scheme_summary_rows": 37951,
+  "latest_parquet_rows": 38562,
+  "latest_parquet_columns": [
+    "scheme_code",
+    "isin",
+    "isin2",
+    "scheme_name",
+    "amc",
+    "scheme_type",
+    "category",
+    "category_sub",
+    "category_group_clean",
+    "category_group",
+    "scheme_plan",
+    "scheme_option",
+    "first_date",
+    "last_date",
+    "is_active",
+    "is_stale",
+    "txic_code",
+    "aaum_cr_quarterly_avg",
+    "aaum_quarter",
+    "aaum_quarter_end",
+    "nav_date",
+    "nav",
+    "source"
+  ],
+  "scheme_details_rows": 11477,
+  "matched_details_schemes": 11329,
+  "unmatched_details_schemes": 26622,
+  "sif_excluded_count": 0
+}

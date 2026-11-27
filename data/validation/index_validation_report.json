@@ -1,0 +1,248 @@
+{
+  "source_file": "index_price_master.csv",
+  "validated_count": 18,
+  "quarantined_count": 2,
+  "excluded_missing": [
+    {
+      "index_name": "Nifty Commodities",
+      "reason": "Download failed / absent from index_price_master.csv"
+    }
+  ],
+  "validated_indices": [
+    {
+      "index_name": "BSE Sensex",
+      "index_id": "^BSESN",
+      "index_group": "Broad Market",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 6632,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2000-01-03",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty 100",
+      "index_id": "^CNX100",
+      "index_group": "Broad Market",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 5163,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2005-11-30",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty 200",
+      "index_id": "^CNX200",
+      "index_group": "Broad Market",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 5646,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2004-01-01",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty 50",
+      "index_id": "^NSEI",
+      "index_group": "Broad Market",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 4709,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2007-09-17",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty 500",
+      "index_id": "^CRSLDX",
+      "index_group": "Broad Market",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 5206,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2005-09-26",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty Auto",
+      "index_id": "^CNXAUTO",
+      "index_group": "Sectoral",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3770,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-07-12",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty Bank",
+      "index_id": "^NSEBANK",
+      "index_group": "Sectoral",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 4724,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2007-09-17",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty Consumption",
+      "index_id": "^CNXCONSUM",
+      "index_group": "Thematic",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3768,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-07-12",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty Energy",
+      "index_id": "^CNXENERGY",
+      "index_group": "Thematic",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3882,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-01-31",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty FMCG",
+      "index_id": "^CNXFMCG",
+      "index_group": "Sectoral",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3881,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-01-31",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty IT",
+      "index_id": "^CNXIT",
+      "index_group": "Sectoral",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 4724,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2007-09-17",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty Infrastructure",
+      "index_id": "^CNXINFRA",
+      "index_group": "Thematic",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 4017,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2010-07-19",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty MNC",
+      "index_id": "^CNXMNC",
+      "index_group": "Thematic",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3882,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-01-31",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty Metal",
+      "index_id": "^CNXMETAL",
+      "index_group": "Sectoral",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3770,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-07-12",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty PSE",
+      "index_id": "^CNXPSE",
+      "index_group": "Thematic",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3882,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-01-31",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty PSU Bank",
+      "index_id": "^CNXPSUBANK",
+      "index_group": "Sectoral",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3882,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-01-31",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty Pharma",
+      "index_id": "^CNXPHARMA",
+      "index_group": "Sectoral",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 3896,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2011-01-31",
+      "max_date": "2026-11-27"
+    },
+    {
+      "index_name": "Nifty Realty",
+      "index_id": "^CNXREALTY",
+      "index_group": "Sectoral",
+      "index_type": "PRI",
+      "source": "Yahoo Finance",
+      "observations": 4017,
+      "duplicate_dates": 0,
+      "non_positive_values": 0,
+      "min_date": "2010-07-19",
+      "max_date": "2026-11-27"
+    }
+  ],
+  "quarantined_indices": [
+    {
+      "index_name": "Nifty Media",
+      "index_id": "^CNXMEDIA",
+      "observations": 1,
+      "min_date": "2026-11-27",
+      "max_date": "2026-11-27",
+      "reason": "Unverified ticker ^CNXMEDIA for Nifty Media."
+    },
+    {
+      "index_name": "Nifty Next 50",
+      "index_id": "^NSMIDCP",
+      "observations": 4724,
+      "min_date": "2007-09-17",
+      "max_date": "2026-11-27",
+      "reason": "Ticker ^NSMIDCP maps to Nifty Midcap 50 on Yahoo Finance, not Nifty Next 50; quarantined pending verified ticker."
+    }
+  ],
+  "return_type_note": "All validated Yahoo Finance closing-price series are classified as Price Return Indices (PRI), excluding reinvested dividends."
+}

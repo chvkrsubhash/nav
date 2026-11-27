@@ -1,0 +1,84 @@
+{
+  "Equity": {
+    "Contra": 103040,
+    "Dividend Yield": 101738,
+    "ELSS": 100354,
+    "Flexi Cap": 100476,
+    "Focused": 103309,
+    "Large & Mid Cap": 100349,
+    "Large Cap": 101209,
+    "Mid Cap": 102528,
+    "Multi Cap": 101228,
+    "Small Cap": 100177,
+    "Value": 102594
+  },
+  "Sectoral": {
+    "Automobile": 152658,
+    "Banking": 101862,
+    "Business Cycle": 148653,
+    "Consumption": 103111,
+    "Defence": 151751,
+    "Energy": 108202,
+    "ESG": 104523,
+    "FMCG": 100352,
+    "Healthcare": 102431,
+    "Housing": 141923,
+    "Infrastructure": 103149,
+    "Innovation": 148631,
+    "Manufacturing": 112359,
+    "Metal": 149456,
+    "MNC": 103034,
+    "PSU": 112171,
+    "Technology": 100363,
+    "Transportation": 102398
+  },
+  "Index": {
+    "Low Volatility": 149880,
+    "Momentum": 148704,
+    "Nasdaq 100": 145551,
+    "Nifty 100": 147665,
+    "Nifty 50": 101314,
+    "Nifty 500": 152730,
+    "Nifty Bank": 149805,
+    "Nifty Midcap 150": 148723,
+    "Nifty Next 50": 112957,
+    "Nifty Smallcap 250": 148518,
+    "S&P 500": 148382,
+    "Sensex": 101281
+  },
+  "Debt": {
+    "Banking & PSU Debt": 100784,
+    "Corporate Bond": 100789,
+    "Credit Risk": 101837,
+    "Dynamic Bond": 115068,
+    "Floater": 101048,
+    "Gilt": 100265,
+    "Liquid": 102012,
+    "Long Duration": 151178,
+    "Low Duration": 153371,
+    "Medium Duration": 102741,
+    "Medium to Long Duration": 100299,
+    "Money Market": 103048,
+    "Overnight": 101206,
+    "Short Duration": 101758,
+    "Ultra Short Duration": 100641
+  },
+  "Hybrid": {
+    "Aggressive Hybrid": 100356,
+    "Arbitrage": 104075,
+    "Balanced Advantage": 100119,
+    "Balanced Hybrid": 152075,
+    "Conservative Hybrid": 102330,
+    "Equity Savings": 101585,
+    "Multi Asset Allocation": 101144
+  },
+  "Other": {
+    "Children": 100900,
+    "Fund of Funds": 102133,
+    "Gold": 114616,
+    "International Equity": 106873,
+    "Retirement": 100536,
+    "Silver": 150617
+  }
+}
+
