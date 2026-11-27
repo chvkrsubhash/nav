@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Category Performance Heatmap | NAV Research{% endblock %}
+{% block title %}Category Performance Heatmap | VKR Analysis{% endblock %}
 {% block page_title %}Category Performance Heatmap{% endblock %}
 
 {% block content %}
@@ -15,7 +15,7 @@
       <label class="form-label">Analysis Mode</label>
       <select class="form-select form-select-sm" id="hmMode">
         <option value="actual_category" selected>Actual Category-Wide</option>
-        <option value="reference">Reference Fund Mode (69)</option>
+        <option value="indices_pri">Validated Indices (PRI)</option>
       </select>
     </div>
     <div class="col-md-2 hm-actual-only">
@@ -40,7 +40,7 @@
         {% endfor %}
       </select>
     </div>
-    <div class="col-md-2 hm-ref-only d-none">
+    <div class="col-md-3">
       <label class="form-label">Categories</label>
       <div class="slicer-wrap" id="hmSlicerWrap">
         <button type="button" class="slicer-btn" id="hmSlicerBtn">
@@ -63,16 +63,16 @@
         </div>
       </div>
     </div>
-    <div class="col-md-2">
-      <label class="form-label">Start Year</label>
-      <input type="number" class="form-control form-control-sm font-mono" id="hmStartYear" placeholder="e.g. 2015">
+    <div class="col-md-1">
+      <label class="form-label">Start Yr</label>
+      <input type="number" class="form-control form-control-sm font-mono" id="hmStartYear" placeholder="2015">
     </div>
-    <div class="col-md-2">
-      <label class="form-label">End Year</label>
-      <input type="number" class="form-control form-control-sm font-mono" id="hmEndYear" placeholder="e.g. 2026">
+    <div class="col-md-1">
+      <label class="form-label">End Yr</label>
+      <input type="number" class="form-control form-control-sm font-mono" id="hmEndYear" placeholder="2026">
     </div>
-    <div class="col-md-2 d-flex gap-2 ms-auto">
-      <button type="button" class="btn btn-sm btn-primary w-100" id="hmRunBtn">Update Heatmap</button>
+    <div class="col-md-1 d-flex gap-2 ms-auto">
+      <button type="button" class="btn btn-sm btn-primary w-100" id="hmRunBtn">Update</button>
     </div>
   </div>
 </div>
@@ -148,6 +148,9 @@
 <script>
 (() => {
   const REF_MAP = {{ ref_map | tojson }};
+  const ACTUAL_CATS = {{ actual_cats | tojson }};
+  const VALIDATED_INDICES = {{ indices | tojson }};
+  const modeSel = document.getElementById("hmMode");
   const typeSel = document.getElementById("hmType");
   const catList = document.getElementById("hmCatList");
   const catSearch = document.getElementById("hmCatSearch");
@@ -175,46 +178,69 @@
     }
   }
 
+  function addSlicerItem(catName, badgeText) {
+    selectedSet.add(catName);
+    const label = document.createElement("label");
+    label.className = "slicer-item";
+    label.dataset.search = `${catName} ${badgeText}`.toLowerCase();
+
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.value = catName;
+    cb.checked = true;
+    cb.addEventListener("change", () => {
+      if (cb.checked) selectedSet.add(catName);
+      else selectedSet.delete(catName);
+      updateSlicerSummary();
+    });
+
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = catName;
+
+    const typeSpan = document.createElement("span");
+    typeSpan.className = "slicer-item-type";
+    typeSpan.textContent = badgeText;
+
+    label.appendChild(cb);
+    label.appendChild(nameSpan);
+    label.appendChild(typeSpan);
+    catList.appendChild(label);
+  }
+
   function populateCats() {
     const ft = typeSel.value;
+    const mode = modeSel.value;
     catList.innerHTML = "";
     selectedSet.clear();
-    Object.entries(REF_MAP).forEach(([t, cats]) => {
-      if (ft !== "ALL" && t !== ft) return;
-      Object.keys(cats).forEach((c) => {
-        selectedSet.add(c);
-        const label = document.createElement("label");
-        label.className = "slicer-item";
-        label.dataset.search = `${c} ${t}`.toLowerCase();
 
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.value = c;
-        cb.checked = true;
-        cb.addEventListener("change", () => {
-          if (cb.checked) selectedSet.add(c);
-          else selectedSet.delete(c);
-          updateSlicerSummary();
-        });
-
-        const nameSpan = document.createElement("span");
-        nameSpan.textContent = c;
-
-        const typeSpan = document.createElement("span");
-        typeSpan.className = "slicer-item-type";
-        typeSpan.textContent = t;
-
-        label.appendChild(cb);
-        label.appendChild(nameSpan);
-        label.appendChild(typeSpan);
-        catList.appendChild(label);
+    if (mode === "indices_pri") {
+      VALIDATED_INDICES.forEach((ix) => {
+        const g = ix.index_group || "";
+        let match = ft === "ALL" || g === ft || (ft === "Index" && g === "Broad Market");
+        if (match) addSlicerItem(ix.index_name, g);
       });
-    });
+    } else if (mode === "actual_category") {
+      const grpMap = { Debt: "Debt Scheme", Equity: "Equity Scheme", Hybrid: "Hybrid Scheme", Other: "Other Scheme" };
+      ACTUAL_CATS.forEach((item) => {
+        const g = item.category_group || "";
+        const sub = item.category_sub || "";
+        let match = ft === "ALL";
+        if (!match && grpMap[ft]) match = g === grpMap[ft];
+        else if (!match && ft === "Sectoral") match = ["Sectoral Fund", "Sectoral/Thematic", "Thematic Fund"].includes(sub);
+        else if (!match && ft === "Index") match = sub === "Index Funds";
+        if (match) addSlicerItem(sub, g.replace(" Scheme", ""));
+      });
+    } else {
+      Object.entries(REF_MAP).forEach(([t, cats]) => {
+        if (ft !== "ALL" && t !== ft) return;
+        Object.keys(cats).forEach((c) => addSlicerItem(c, t));
+      });
+    }
     catSearch.value = "";
     updateSlicerSummary();
   }
 
-  typeSel.addEventListener("change", populateCats);
+  typeSel.addEventListener("change", () => { populateCats(); loadHeatmap(); });
   populateCats();
 
   slicerBtn.addEventListener("click", () => {
@@ -316,14 +342,22 @@
     });
   }
 
-  const modeSel = document.getElementById("hmMode");
   modeSel.addEventListener("change", () => {
-    const isActual = modeSel.value === "actual_category";
+    const mode = modeSel.value;
+    const isActual = mode === "actual_category";
     document.querySelectorAll(".hm-actual-only").forEach((el) => el.classList.toggle("d-none", !isActual));
-    document.querySelectorAll(".hm-ref-only").forEach((el) => el.classList.toggle("d-none", isActual));
-    document.getElementById("hmMethodBanner").innerHTML = isActual
-      ? "<strong>Actual Category-Wide Aggregation:</strong> Historical performance grouped using available scheme classifications (Direct Growth / Regular Growth, deduplicated by fund ID, min 3 funds). Historical category changes may not be fully represented."
-      : "<strong>Reference Fund Mode:</strong> Displays calendar-year adjusted NAV returns for the <strong>69 configured provisional reference funds</strong>, not category-wide averages or official sector indices.";
+    if (mode === "indices_pri") {
+      document.getElementById("hmMethodBanner").innerHTML =
+        "<strong>Validated Indian Market Indices (PRI):</strong> Calendar-year Price Return Index (PRI) returns for the 18 validated indices (excludes reinvested dividends; Nifty Next 50 &amp; Nifty Media quarantined).";
+    } else if (isActual) {
+      document.getElementById("hmMethodBanner").innerHTML =
+        "<strong>Actual Category-Wide Aggregation:</strong> Historical performance grouped using available SEBI/AMFI classifications (individual themes like Pharma &amp; Defence are grouped under <em>Sectoral/Thematic</em>; switch to <strong>Reference Fund Mode (69)</strong> for individual sectors like Healthcare, Defence, Banking, IT).";
+    } else {
+      document.getElementById("hmMethodBanner").innerHTML =
+        "<strong>Reference Fund Mode (69):</strong> Displays calendar-year adjusted NAV returns for the <strong>69 configured provisional reference funds</strong> (including individual Sectoral themes like Healthcare/Pharma, Defence, Banking, IT, Metal, etc.).";
+    }
+    populateCats();
+    loadHeatmap();
   });
 
   async function loadHeatmap() {
@@ -338,6 +372,7 @@
         mode: mode,
         plan_mode: document.getElementById("hmPlanMode").value,
         metric: document.getElementById("hmMetric").value,
+        category_group: typeSel.value,
         fund_type: typeSel.value,
         categories: selectedCats.length ? selectedCats : null,
         start_year: document.getElementById("hmStartYear").value || null,

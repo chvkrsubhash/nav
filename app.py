@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from flask import Flask, render_template
+from flask import Flask, Response, jsonify, render_template, request
 
 from config import APP_VERSION, DEBUG_MODE, SECRET_KEY
+from reports.pdf_generator import build_analytics_pdf
 from routes.about import about_bp
 from routes.calculators import calculators_bp
 from routes.comparison import comparison_bp
@@ -55,6 +56,31 @@ def create_app() -> Flask:
     @app.errorhandler(404)
     def not_found(_err):
         return render_template("about.html", active_page="about", meta={}, app_version=APP_VERSION, risk_free_rate_pct=6.0), 404
+
+    @app.route("/api/export/page-pdf", methods=["POST"])
+    def api_export_page_pdf():
+        payload = request.get_json(silent=True) or {}
+        title = str(payload.get("title") or "Research Report")[:100]
+        subtitle = str(payload.get("subtitle") or "VKR Analysis — Historical Mutual Fund & Market Research")[:200]
+        params = [(str(p[0])[:60], str(p[1])[:160]) for p in (payload.get("parameters") or []) if len(p) >= 2]
+        kpis = [(str(k[0])[:60], str(k[1])[:120]) for k in (payload.get("kpis") or []) if len(k) >= 2]
+        headers = [str(h)[:40] for h in (payload.get("headers") or [])[:12]]
+        rows = [[str(c)[:50] for c in r[:12]] for r in (payload.get("rows") or [])[:100]]
+        pri_warn = bool(payload.get("pri_warning", False))
+        pdf_bytes = build_analytics_pdf(
+            title=title,
+            subtitle=subtitle,
+            parameters=params,
+            summary_metrics=kpis,
+            table_headers=headers,
+            table_rows=rows,
+            pri_warning=pri_warn,
+        )
+        return Response(
+            pdf_bytes,
+            mimetype="application/pdf",
+            headers={"Content-Disposition": "attachment; filename=vkr_analysis_report.pdf"},
+        )
 
     return app
 

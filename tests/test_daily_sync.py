@@ -53,7 +53,7 @@ def test_data_source_registry_and_about_freshness_dashboard():
     assert resp.status_code == 200
     html = resp.data.decode("utf-8")
     assert "Data Status &amp; Synchronization Freshness" in html
-    assert "NAV Research attempts to update its datasets daily" in html
+    assert "VKR Analysis attempts to update its datasets daily" in html
 
 
 def test_daily_sync_validate_only():

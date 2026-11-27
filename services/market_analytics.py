@@ -23,6 +23,7 @@ def compute_actual_category_heatmap(
     plan_mode: str = "Direct",
     metric: str = "equal_weighted",
     category_group: str = "ALL",
+    selected_categories: Optional[list[str]] = None,
     start_year: Optional[int] = None,
     end_year: Optional[int] = None,
 ) -> dict[str, Any]:
@@ -33,9 +34,25 @@ def compute_actual_category_heatmap(
     pq = str(CATEGORY_RETURNS_PARQUET_PATH).replace("\\", "/")
     clauses = ["plan_mode = ?"]
     params: list[Any] = [plan_mode]
+
+    grp_map = {
+        "Debt": "Debt Scheme",
+        "Equity": "Equity Scheme",
+        "Hybrid": "Hybrid Scheme",
+        "Other": "Other Scheme",
+    }
     if category_group and category_group != "ALL":
-        clauses.append("category_group = ?")
-        params.append(category_group)
+        if category_group in grp_map:
+            clauses.append("category_group = ?")
+            params.append(grp_map[category_group])
+        elif category_group == "Sectoral":
+            clauses.append("category_sub IN ('Sectoral Fund', 'Sectoral/Thematic', 'Thematic Fund')")
+        elif category_group == "Index":
+            clauses.append("category_sub IN ('Index Funds')")
+        else:
+            clauses.append("category_group = ?")
+            params.append(category_group)
+
     if start_year is not None:
         clauses.append("yr >= ?")
         params.append(int(start_year))
@@ -70,9 +87,12 @@ def compute_actual_category_heatmap(
     max_months_in_last = max((int(r[4]) for r in rows if int(r[2]) == max_yr), default=12)
     year_labels = [f"{y} YTD" if (y == max_yr and max_months_in_last < 12) else str(y) for y in years]
 
+    selected_set = set(selected_categories) if selected_categories else None
     cat_map: dict[str, dict[int, tuple[float, int]]] = defaultdict(dict)
     for grp, sub, yr, ret, _, avg_f in rows:
         label = f"{sub} ({grp.replace(' Scheme', '')})"
+        if selected_set and sub not in selected_set and label not in selected_set:
+            continue
         cat_map[label][int(yr)] = (round(float(ret) * 100.0, 2), int(avg_f))
 
     categories = sorted(cat_map.keys())
@@ -123,6 +143,114 @@ def compute_actual_category_heatmap(
         "years": year_labels,
         "matrix": matrix,
         "fund_counts": fund_counts,
+        "summary": summary,
+    }
+
+
+def compute_index_heatmap(
+    index_group: str = "ALL",
+    selected_indices: Optional[list[str]] = None,
+    start_year: Optional[int] = None,
+    end_year: Optional[int] = None,
+) -> dict[str, Any]:
+    """Compute calendar-year PRI return heatmap for the 18 validated Indian market indices."""
+    if not INDEX_MASTER_PARQUET_PATH.exists():
+        return {"categories": [], "years": [], "matrix": [], "summary": {}}
+
+    pq = str(INDEX_MASTER_PARQUET_PATH).replace("\\", "/")
+    clauses = ["index_value > 0"]
+    params: list[Any] = []
+    if index_group and index_group != "ALL":
+        grp_norm = "Broad Market" if index_group in ("Broad Market", "Index") else index_group
+        if grp_norm in ("Broad Market", "Sectoral", "Thematic"):
+            clauses.append("index_group = ?")
+            params.append(grp_norm)
+
+    where = " AND ".join(clauses)
+    with get_connection(read_only=True) as conn:
+        rows = conn.execute(
+            f"""
+            WITH yr_end AS (
+                SELECT index_name, index_group, YEAR(date) AS yr,
+                       FIRST(index_value ORDER BY date) AS first_val,
+                       LAST(index_value ORDER BY date) AS end_val,
+                       MAX(date) AS max_d
+                FROM read_parquet('{pq}')
+                WHERE {where}
+                GROUP BY 1, 2, 3
+            ),
+            yr_ret AS (
+                SELECT index_name, index_group, yr, max_d,
+                       COALESCE(LAG(end_val) OVER (PARTITION BY index_name ORDER BY yr), first_val) AS base_val,
+                       end_val
+                FROM yr_end
+            )
+            SELECT index_name, index_group, yr, (end_val / base_val) - 1.0 AS ann_ret, max_d
+            FROM yr_ret
+            WHERE base_val > 0
+            ORDER BY 2, 1, 3
+            """,
+            params,
+        ).fetchall()
+
+    if start_year is not None:
+        rows = [r for r in rows if int(r[2]) >= int(start_year)]
+    if end_year is not None:
+        rows = [r for r in rows if int(r[2]) <= int(end_year)]
+
+    if not rows:
+        return {"categories": [], "years": [], "matrix": [], "summary": {}}
+
+    years = sorted({int(r[2]) for r in rows})
+    max_yr = years[-1]
+    max_d_last = max((r[4] for r in rows if int(r[2]) == max_yr), default=None)
+    is_last_ytd = max_d_last is not None and (max_d_last.month < 12 or max_d_last.day < 26)
+    year_labels = [f"{y} YTD" if (y == max_yr and is_last_ytd) else str(y) for y in years]
+
+    sel_set = set(selected_indices) if selected_indices else None
+    cat_map: dict[str, dict[int, float]] = defaultdict(dict)
+    for name, grp, yr, ret, _ in rows:
+        if sel_set and name not in sel_set and f"{name} ({grp})" not in sel_set:
+            continue
+        cat_map[name][int(yr)] = round(float(ret) * 100.0, 2)
+
+    categories = list(cat_map.keys())
+    matrix: list[list[Optional[float]]] = []
+    flat_obs: list[tuple[str, str, float]] = []
+    consistent_pos: list[dict[str, Any]] = []
+
+    for cat in categories:
+        row: list[Optional[float]] = []
+        valid_rets: list[float] = []
+        for idx, yr in enumerate(years):
+            val = cat_map[cat].get(yr)
+            row.append(val)
+            if val is not None:
+                valid_rets.append(val)
+                flat_obs.append((cat, year_labels[idx], val))
+        matrix.append(row)
+        if valid_rets and all(r > 0 for r in valid_rets):
+            consistent_pos.append({"category": cat, "observations": len(valid_rets)})
+
+    summary: dict[str, Any] = {}
+    if flat_obs:
+        hi = max(flat_obs, key=lambda x: x[2])
+        lo = min(flat_obs, key=lambda x: x[2])
+        summary = {
+            "highest": {"category": hi[0], "year": hi[1], "return_pct": hi[2]},
+            "lowest": {"category": lo[0], "year": lo[1], "return_pct": lo[2]},
+            "average_return_pct": round(float(np.mean([x[2] for x in flat_obs])), 2),
+            "positive_return_rate": round(sum(1 for x in flat_obs if x[2] > 0) / len(flat_obs) * 100.0, 2),
+            "total_observations": len(flat_obs),
+            "consistent_positive": consistent_pos,
+        }
+
+    return {
+        "mode": "indices_pri",
+        "methodology_note": "Validated Indian Market Indices (Price Return Index - PRI, excluding reinvested dividends). Nifty Next 50 and Nifty Media are quarantined.",
+        "categories": categories,
+        "years": year_labels,
+        "matrix": matrix,
         "summary": summary,
     }
 

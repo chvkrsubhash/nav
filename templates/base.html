@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}NAV Research — Mutual Fund Analytics{% endblock %}</title>
+  <title>{% block title %}VKR Analysis — Data. Research. Clarity.{% endblock %}</title>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,9 +17,9 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 
   <!-- NAV Research Design System -->
-  <link href="{{ url_for('static', filename='css/styles.css') }}?v=20261127e" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/disclaimer.css') }}?v=20261127e" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/advanced_analytics.css') }}?v=20261127e" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/styles.css') }}?v=20261127f" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/disclaimer.css') }}?v=20261127f" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/advanced_analytics.css') }}?v=20261127f" rel="stylesheet">
 
   <!-- Apache ECharts 5 & Plotly -->
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
@@ -41,10 +41,10 @@
   <aside class="sidebar" id="appSidebar">
     <div class="sidebar-brand">
       <div class="sidebar-logo">
-        <div class="sidebar-logo-mark">NR</div>
+        <img src="{{ url_for('static', filename='img/vkr_logo.png') }}" alt="VKR Analysis" style="width:30px;height:30px;border-radius:6px;object-fit:contain;background:#fff;flex-shrink:0;">
         <div class="sidebar-logo-text">
-          <div class="sidebar-logo-title">NAV Research</div>
-          <div class="sidebar-logo-sub">Mutual Fund Analytics</div>
+          <div class="sidebar-logo-title">VKR Analysis</div>
+          <div class="sidebar-logo-sub">Data. Research. Clarity.</div>
         </div>
       </div>
       <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Collapse sidebar">
@@ -131,7 +131,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
         </button>
         <div class="breadcrumb-wrap">
-          <span class="page-title">{% block page_title %}NAV Research{% endblock %}</span>
+          <span class="page-title">{% block page_title %}VKR Analysis{% endblock %}</span>
         </div>
       </div>
 
@@ -153,9 +153,14 @@
           </div>
         {% endif %}
 
+        <button class="theme-btn" id="globalPdfExportBtn" title="Download PDF report of current page">
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          <span>Download PDF</span>
+        </button>
+
         <button class="theme-btn" id="themeToggleBtn" title="Switch theme">
           <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-          <span>Dark</span>
+          <span>Theme: Milky Light</span>
         </button>
       </div>
     </header>
@@ -182,10 +187,10 @@
     <!-- Footer -->
     <footer class="app-footer">
       <div>
-        Informational &amp; educational research only — not investment advice.
+        <strong>VKR Analysis</strong> — Data. Research. Clarity. &nbsp;·&nbsp; Informational &amp; educational research only.
         <a href="#" id="openDisclaimerLink" class="ms-1">View full disclaimer</a>
       </div>
-      <div>v{{ app_version }} &nbsp;·&nbsp; Illustrative risk-free rate: 6.00% p.a.</div>
+      <div>Credits: Created by <strong>VKR</strong> &nbsp;·&nbsp; Data: AMFI &amp; Yahoo Finance (PRI) &nbsp;·&nbsp; v{{ app_version }}</div>
     </footer>
   </div><!-- end main-area -->
 </div><!-- end app-shell -->
@@ -201,12 +206,12 @@
         </h5>
       </div>
       <div class="modal-body">
-        <p>NAV Research is an independent financial research and educational platform. It does not provide investment advice, personalized recommendations, brokerage services or mutual fund distribution services.</p>
+        <p><strong>VKR Analysis</strong> (<em>Data. Research. Clarity.</em>) is an independent financial research and educational platform. It does not provide investment advice, personalized recommendations, brokerage services or mutual fund distribution services.</p>
         <p>The platform presents historical mutual fund and market information obtained from third-party data sources. Information may be incomplete, delayed or inaccurate.</p>
         <p>Historical performance does not guarantee future returns. Mutual fund investments are subject to market risks. Read all scheme-related documents carefully.</p>
         <p>Market index comparisons may use Price Return Indices rather than Total Return Indices. Such comparisons have limitations.</p>
-        <p>NAV Research attempts to update its datasets daily, subject to source availability, publication schedules, access permissions and successful data validation. Information is not provided in real time. Different datasets may have different reporting dates. Users should verify the latest available information independently.</p>
-        <p class="mb-0">Users should independently verify financial information and consult a SEBI-registered investment adviser where appropriate before making investment decisions.</p>
+        <p>VKR Analysis attempts to update its datasets daily, subject to source availability, publication schedules, access permissions and successful data validation. Information is not provided in real time. Different datasets may have different reporting dates. Users should verify the latest available information independently.</p>
+        <p class="mb-0">By using VKR Analysis, you agree to these Terms &amp; Conditions: all analytics are for personal educational use only, without warranty of any kind, and you should consult a SEBI-registered investment adviser where appropriate before making investment decisions.</p>
       </div>
       <div class="modal-footer justify-content-between align-items-center">
         <div class="form-check mb-0">
@@ -225,7 +230,7 @@
 
 <!-- Scripts -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{{ url_for('static', filename='js/common.js') }}?v=20261127e"></script>
+<script src="{{ url_for('static', filename='js/common.js') }}?v=20261127f"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

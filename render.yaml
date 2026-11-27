@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: nav-research
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && (git lfs pull || true)
+    startCommand: gunicorn -w 1 --threads 2 --timeout 120 -b 0.0.0.0:$PORT app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: MF_DUCKDB_MEMORY_LIMIT
+        value: 256MB
+      - key: MF_DUCKDB_THREADS
+        value: "1"
+      - key: MF_DEBUG
+        value: "false"
+

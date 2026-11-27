@@ -21,9 +21,9 @@ function updateThemeBtn(theme) {
   const btn = document.getElementById('themeToggleBtn');
   if (!btn) return;
   if (theme === 'dark') {
-    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Light</span>`;
+    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Theme: Neon Dark</span>`;
   } else {
-    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Dark</span>`;
+    btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Theme: Milky Light</span>`;
   }
 }
 
@@ -847,6 +847,61 @@ document.addEventListener('DOMContentLoaded', () => {
       const isPaused = ticker.classList.toggle('paused');
       tickerBtn.textContent = isPaused ? 'Resume' : 'Pause';
       tickerBtn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
+    });
+  }
+
+  // Universal Download PDF for all 14 pages
+  const pdfBtn = document.getElementById('globalPdfExportBtn');
+  if (pdfBtn) {
+    pdfBtn.addEventListener('click', async () => {
+      const titleEl = document.querySelector('.page-title');
+      const title = titleEl ? titleEl.textContent.trim() : document.title;
+      const kpis = [];
+      document.querySelectorAll('.kpi-card').forEach(card => {
+        if (card.offsetParent === null) return;
+        const lbl = card.querySelector('.kpi-label');
+        const val = card.querySelector('.kpi-value');
+        if (lbl && val) kpis.push([lbl.textContent.trim(), val.textContent.trim()]);
+      });
+      const parameters = [];
+      document.querySelectorAll('main select, main input[type="date"], main input[type="number"]').forEach(el => {
+        if (el.offsetParent === null || !el.value) return;
+        const grp = el.closest('[class*="col-"]');
+        const lbl = grp ? grp.querySelector('.form-label') : null;
+        if (lbl) parameters.push([lbl.textContent.trim(), String(el.value)]);
+      });
+      let headers = [];
+      const rows = [];
+      const tbl = Array.from(document.querySelectorAll('main table.table-compact')).find(t => t.offsetParent !== null && t.querySelectorAll('tbody tr').length > 0);
+      if (tbl) {
+        headers = Array.from(tbl.querySelectorAll('thead th')).map(th => th.textContent.trim());
+        tbl.querySelectorAll('tbody tr').forEach((tr, idx) => {
+          if (idx < 80) {
+            rows.push(Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()));
+          }
+        });
+      }
+      const resp = await fetch('/api/export/page-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          subtitle: 'VKR Analysis — Data. Research. Clarity.',
+          parameters: parameters.slice(0, 10),
+          kpis: kpis.slice(0, 18),
+          headers,
+          rows,
+          pri_warning: document.body.textContent.includes('PRI')
+        })
+      });
+      if (!resp.ok) return;
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'vkr_analysis_report.pdf';
+      a.click();
+      URL.revokeObjectURL(url);
     });
   }
 });
