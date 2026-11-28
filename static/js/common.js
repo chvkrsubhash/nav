@@ -733,13 +733,39 @@ function initTooltips() {
   });
 }
 
+/* ── Fund Not Found Popup ─────────────────────────────────── */
+function showFundNotFoundPopup(query) {
+  const modalEl = document.getElementById('fundNotFoundModal');
+  if (!modalEl || typeof bootstrap === 'undefined') return;
+  const qEl = document.getElementById('fnfQueryText');
+  if (qEl) qEl.textContent = query ? `"${query}"` : 'your search';
+  const btn = document.getElementById('fnfReportBtn');
+  if (btn) {
+    const pageTitle = document.querySelector('.page-title');
+    const pName = pageTitle ? pageTitle.textContent.trim() : '';
+    btn.href = `/report?type=${encodeURIComponent('Fund not found')}&q=${encodeURIComponent(query || '')}&page=${encodeURIComponent(pName)}`;
+  }
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
 /* ── Searchable Fund Dropdown Widget ─────────────────────── */
 function attachFundSearch(inputEl, resultsEl, onSelect) {
   let timer = null;
+  let lastPopupQuery = '';
+  let lastWasEmpty = false;
+
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && lastWasEmpty && inputEl.value.trim().length >= 2) {
+      e.preventDefault();
+      resultsEl.style.display = 'none';
+      showFundNotFoundPopup(inputEl.value.trim());
+    }
+  });
 
   inputEl.addEventListener('input', () => {
     clearTimeout(timer);
     const q = inputEl.value.trim();
+    lastWasEmpty = false;
     timer = setTimeout(async () => {
       if (q.length < 1) { resultsEl.style.display = 'none'; return; }
       try {
@@ -748,11 +774,21 @@ function attachFundSearch(inputEl, resultsEl, onSelect) {
         resultsEl.innerHTML = '';
 
         if (!data.results || data.results.length === 0) {
+          lastWasEmpty = true;
           const emptyDiv = document.createElement('div');
-          emptyDiv.className = 'search-result-item fmt-muted';
-          emptyDiv.textContent = 'No matching schemes found';
+          emptyDiv.className = 'search-result-item d-flex justify-content-between align-items-center';
+          emptyDiv.innerHTML = `<span class="fmt-muted">Fund not found</span><span class="chip-badge m-0">Report to admin</span>`;
+          emptyDiv.addEventListener('click', () => {
+            resultsEl.style.display = 'none';
+            showFundNotFoundPopup(q);
+          });
           resultsEl.appendChild(emptyDiv);
+          if (q.length >= 3 && q !== lastPopupQuery) {
+            lastPopupQuery = q;
+            showFundNotFoundPopup(q);
+          }
         } else {
+          lastWasEmpty = false;
           data.results.forEach(item => {
             const div = document.createElement('div');
             div.className = 'search-result-item';

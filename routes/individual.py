@@ -105,7 +105,7 @@ def api_individual():
                 "ann_volatility": ann_vol,
                 "max_drawdown": dd_info["max_drawdown"],
                 "recovery_days": dd_info["recovery_days"],
-                "recovery_status": dd_info["recovery_status"],
+                "recovery_status": dd_info["status"],
                 "winning_months_pct": monthly_info["winning_months_pct"],
                 "best_month": monthly_info["best_month"],
                 "best_monthly_return": monthly_info["best_monthly_return"],

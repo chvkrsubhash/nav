@@ -126,10 +126,30 @@
       errBox.classList.remove("d-none");
       return;
     }
+    const charts = [];
+    if (typeof echarts !== "undefined") {
+      const t = ecTheme();
+      const chartDefs = [
+        ["mcFanChart", "1. Investment Simulation Fan Chart"],
+        ["mcHistChart", "2. Final Investment Value Distribution"],
+        ["mcGainChart", "3. Simulated Gain / Loss Distribution"]
+      ];
+      chartDefs.forEach(([id, title]) => {
+        const el = document.getElementById(id);
+        const inst = el ? echarts.getInstanceByDom(el) : null;
+        if (inst) {
+          try {
+            const url = inst.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: t.bg });
+            if (url && url.startsWith("data:image/png")) charts.push([title, url]);
+          } catch (e) {}
+        }
+      });
+    }
+    const payload = Object.assign({}, lastSimData, { charts });
     const resp = await fetch("/api/monte-carlo/export/pdf", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(lastSimData)
+      body: JSON.stringify(payload)
     });
     if (!resp.ok) return;
     const blob = await resp.blob();

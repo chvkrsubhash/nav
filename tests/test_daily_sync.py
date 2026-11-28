@@ -41,7 +41,7 @@ def test_sync_lock_prevents_overlap():
 
 def test_data_source_registry_and_about_freshness_dashboard():
     reg = load_data_sources()
-    assert reg["schedule"]["time"] == "23:30"
+    assert reg["schedule"]["time"] == "09:45"
     assert reg["schedule"]["timezone"] == "Asia/Kolkata"
     assert reg["sources"]["amfi_nav_daily"]["enabled"] is True
     assert reg["sources"]["indian_indices"]["enabled"] is False  # manual / disabled unless authorized

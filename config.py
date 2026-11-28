@@ -36,7 +36,7 @@ LOGS_DIR = BASE_DIR / "logs"
 SYNC_REPORTS_DIR = LOGS_DIR / "sync_reports"
 SYNC_LOCK_PATH = DATA_DIR / "sync.lock"
 SYNC_TIMEZONE = os.environ.get("MF_SYNC_TIMEZONE", "Asia/Kolkata")
-SYNC_SCHEDULE_TIME = os.environ.get("MF_SYNC_TIME", "23:30")
+SYNC_SCHEDULE_TIME = os.environ.get("MF_SYNC_TIME", "09:45")
 
 # Newly supplied raw datasets (check data/raw first, then parent workspace)
 def _resolve_input(filename: str, fallback: str | None = None) -> Path:

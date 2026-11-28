@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Report to Admin | VKR Analysis{% endblock %}
+{% block page_title %}Report to Admin{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="analytics-card">
+      <div class="analytics-card-header">
+        <span>Submit a Report to Admin</span>
+        <span class="small">VKR Analysis — Data. Research. Clarity.</span>
+      </div>
+
+      <div id="repSuccess" class="alert alert-success d-none"></div>
+      <div id="repError" class="alert alert-danger d-none"></div>
+
+      <form id="reportForm" class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="repType">Report Category</label>
+          <select class="form-select form-select-sm" id="repType" required>
+            {% for rt in report_types %}
+            <option value="{{ rt }}" {% if rt == pre_type %}selected{% endif %}>{{ rt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label" for="repPage">Page / Module</label>
+          <input type="text" class="form-control form-control-sm" id="repPage" value="{{ pre_page }}" placeholder="e.g. Compare Funds, Heatmap, SIP...">
+        </div>
+
+        <div class="col-12">
+          <label class="form-label" for="repQuery">Fund Name or Scheme Code (if applicable)</label>
+          <input type="text" class="form-control form-control-sm" id="repQuery" value="{{ pre_query }}" placeholder="Enter missing fund name, scheme code, or ISIN...">
+        </div>
+
+        <div class="col-12">
+          <label class="form-label" for="repDetails">Details</label>
+          <textarea class="form-control" id="repDetails" rows="4" required placeholder="Describe the missing fund, calculation mismatch, bug, or new feature request..."></textarea>
+        </div>
+
+        <div class="col-12 d-flex justify-content-end gap-2">
+          <button type="reset" class="btn btn-sm btn-outline-secondary">Reset</button>
+          <button type="submit" class="btn btn-sm btn-primary px-4">Submit Report</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const form = document.getElementById("reportForm");
+  const okBox = document.getElementById("repSuccess");
+  const errBox = document.getElementById("repError");
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    okBox.classList.add("d-none");
+    errBox.classList.add("d-none");
+
+    const resp = await fetch("/api/report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        report_type: document.getElementById("repType").value,
+        page: document.getElementById("repPage").value,
+        fund_query: document.getElementById("repQuery").value,
+        details: document.getElementById("repDetails").value
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.error) {
+      errBox.textContent = data.error || "Could not submit report.";
+      errBox.classList.remove("d-none");
+      return;
+    }
+    okBox.textContent = `Report submitted successfully (Reference ID: ${data.report_id}). Thank you for helping improve VKR Analysis.`;
+    okBox.classList.remove("d-none");
+    document.getElementById("repDetails").value = "";
+  });
+})();
+</script>
+{% endblock %}
+

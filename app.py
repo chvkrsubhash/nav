@@ -18,6 +18,7 @@ from routes.market_cycles import market_cycles_bp
 from routes.monte_carlo import monte_carlo_bp
 from routes.monthly_seasonality import monthly_seasonality_bp
 from routes.peer import peer_bp
+from routes.report import report_bp
 from routes.screener import screener_bp
 from routes.sip_analysis import sip_analysis_bp
 
@@ -41,6 +42,7 @@ def create_app() -> Flask:
     app.register_blueprint(calculators_bp)
     app.register_blueprint(formula_library_bp)
     app.register_blueprint(about_bp)
+    app.register_blueprint(report_bp)
 
     @app.after_request
     def set_security_headers(response):

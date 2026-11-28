@@ -1,7 +1,7 @@
 {
   "schedule": {
     "frequency": "daily",
-    "time": "23:30",
+    "time": "09:45",
     "timezone": "Asia/Kolkata"
   },
   "sources": {

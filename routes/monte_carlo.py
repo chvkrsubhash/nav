@@ -70,6 +70,11 @@ def api_monte_carlo_pdf():
     if not s:
         return jsonify({"error": "No displayed simulation results provided."}), 400
 
+    charts = [
+        (str(c[0])[:100], str(c[1]))
+        for c in (data.get("charts") or [])
+        if len(c) >= 2
+    ][:5]
     pdf_bytes = build_analytics_pdf(
         title="Monte Carlo Investment Simulation",
         subtitle=f"Scheme: {data.get('scheme_name', 'Selected Fund')} ({data.get('scheme_code', '')})",
@@ -97,6 +102,7 @@ def api_monte_carlo_pdf():
             ["75th Percentile", f"{s.get('p75_final_value', 0):,.2f}"],
             ["95th Percentile", f"{s.get('p95_final_value', 0):,.2f}"],
         ],
+        charts=charts,
         notes=[
             "Monte Carlo simulation results are hypothetical and depend on historical data, statistical assumptions and the selected model.",
             "All probabilities are model-dependent simulated frequencies, not predictions or guarantees.",

@@ -103,7 +103,7 @@ def get_data_freshness_status() -> dict[str, Any]:
 
     return {
         "overall_status": overall,
-        "schedule": reg.get("schedule", {"frequency": "daily", "time": "23:30", "timezone": "Asia/Kolkata"}),
+        "schedule": reg.get("schedule", {"frequency": "daily", "time": "09:45", "timezone": "Asia/Kolkata"}),
         "latest_successful_update": latest_report.get("completed_at") or meta_json.get("last_updated"),
         "latest_nav_date": meta_json.get("max_date"),
         "latest_index_date": latest_index_date,

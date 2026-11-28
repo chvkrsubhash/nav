@@ -118,6 +118,10 @@
         <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
         <span class="nav-label">About &amp; Disclaimer</span>
       </a>
+      <a class="sidebar-link {% if active_page == 'report' %}active{% endif %}" href="{{ url_for('report.index') }}" title="Report to Admin">
+        <svg class="nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
+        <span class="nav-label">Report to Admin</span>
+      </a>
     </nav>
   </aside>
 
@@ -228,9 +232,29 @@
   </div>
 </div>
 
+<!-- ═══════ FUND NOT FOUND POPUP ═══════ -->
+<div class="modal fade" id="fundNotFoundModal" tabindex="-1" aria-labelledby="fundNotFoundLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold" id="fundNotFoundLabel">Fund not found</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body py-3">
+        <p class="mb-2 small">No matching mutual fund was found for <strong id="fnfQueryText">your search</strong>.</p>
+        <p class="mb-0 small text-muted">If this scheme is missing from the dataset, you can report it to the admin.</p>
+      </div>
+      <div class="modal-footer py-2 justify-content-between">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        <a href="{{ url_for('report.index', type='Fund not found') }}" id="fnfReportBtn" class="btn btn-sm btn-primary">Report to admin</a>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Scripts -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{{ url_for('static', filename='js/common.js') }}?v=20261127g"></script>
+<script src="{{ url_for('static', filename='js/common.js') }}?v=20261128"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
