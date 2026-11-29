@@ -7,6 +7,7 @@ from flask import Flask, Response, jsonify, render_template, request
 from config import APP_VERSION, DEBUG_MODE, SECRET_KEY
 from reports.pdf_generator import build_analytics_pdf
 from routes.about import about_bp
+from routes.admin import admin_bp
 from routes.calculators import calculators_bp
 from routes.comparison import comparison_bp
 from routes.correlation import correlation_bp
@@ -21,13 +22,15 @@ from routes.peer import peer_bp
 from routes.report import report_bp
 from routes.screener import screener_bp
 from routes.sip_analysis import sip_analysis_bp
+from services.admin_service import init_admin_db
 
 
 def create_app() -> Flask:
     app = Flask(__name__)
     app.config["SECRET_KEY"] = SECRET_KEY
+    init_admin_db()
 
-    # Register all fourteen module blueprints
+    # Register all module blueprints
     app.register_blueprint(comparison_bp)
     app.register_blueprint(peer_bp)
     app.register_blueprint(heatmap_bp)
@@ -43,6 +46,7 @@ def create_app() -> Flask:
     app.register_blueprint(formula_library_bp)
     app.register_blueprint(about_bp)
     app.register_blueprint(report_bp)
+    app.register_blueprint(admin_bp)
 
     @app.after_request
     def set_security_headers(response):

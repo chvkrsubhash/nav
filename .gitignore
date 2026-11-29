@@ -8,6 +8,7 @@ data/raw/
 data/backups/
 data/staging/
 data/reports/
+data/admin.db
 data/sync.lock
 data/analytics.duckdb
 data/analytics.duckdb.wal

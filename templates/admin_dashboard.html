@@ -1,0 +1,466 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Data Sync Console — VKR Analysis{% endblock %}
+{% block page_title %}Admin Data Sync &amp; Verification{% endblock %}
+{% block page_subtitle %}Manually trigger API downloads, verify fetched datasets, and review SQLite audit logs{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="small text-muted">
+    Signed in as <strong>{{ current_admin.username }}</strong>
+    {% if current_admin.email %}&lt;{{ current_admin.email }}&gt;{% endif %}
+    {% if current_admin.full_name %}({{ current_admin.full_name }}){% endif %}
+    &middot; Role: <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ current_admin.role }}</span>
+    {% if current_admin.last_login_at %}&middot; Last login: {{ current_admin.last_login_at }}{% endif %}
+  </div>
+  <form method="POST" action="{{ url_for('admin.logout') }}" class="m-0">
+    <button type="submit" class="btn btn-outline-secondary btn-sm">Sign Out</button>
+  </form>
+</div>
+
+<!-- Manual Data Refresh Controls -->
+<div class="card p-3 mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h6 class="mb-1">Manual Data Synchronization</h6>
+      <p class="text-muted small mb-0">
+        Click a refresh button to download fresh data directly from AMFI, scheme metadata, and index APIs without waiting for cron.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-primary btn-sm fw-semibold sync-trigger-btn" data-source="all">
+        Refresh All Data
+      </button>
+      <button type="button" class="btn btn-outline-primary btn-sm sync-trigger-btn" data-source="amfi">
+        AMFI NAV Only
+      </button>
+      <button type="button" class="btn btn-outline-primary btn-sm sync-trigger-btn" data-source="metadata">
+        Metadata Only
+      </button>
+      <button type="button" class="btn btn-outline-primary btn-sm sync-trigger-btn" data-source="indices">
+        Indices Only
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm sync-trigger-btn" data-source="validate">
+        Verify Local Files
+      </button>
+    </div>
+  </div>
+
+  <div id="syncProgressBanner" class="alert alert-info py-2 px-3 mt-3 mb-0 small {% if not in_progress %}d-none{% endif %}">
+    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+    <strong>Synchronization in progress...</strong> Downloading from APIs and verifying records. This panel updates automatically.
+  </div>
+  <div id="syncFeedbackBanner" class="alert py-2 px-3 mt-3 mb-0 small d-none"></div>
+</div>
+
+<!-- Download Verification Summary -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="card p-3 h-100">
+      <div class="text-muted small">Overall Sync Status</div>
+      <div class="fs-5 fw-semibold mt-1" id="verOverallStatus">{{ freshness.overall_status or 'Unknown' }}</div>
+      <div class="text-muted small mt-1" id="verCompletedAt">
+        Last completed: {{ freshness.latest_successful_update or 'Never' }}
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card p-3 h-100">
+      <div class="text-muted small">Latest AMFI NAV Date</div>
+      <div class="fs-5 fw-semibold mt-1" id="verNavDate">{{ freshness.latest_nav_date or '—' }}</div>
+      <div class="text-muted small mt-1">Anomalies: <span id="verAnomalies">{{ freshness.anomalies_count or 0 }}</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card p-3 h-100">
+      <div class="text-muted small">Latest Index Date</div>
+      <div class="fs-5 fw-semibold mt-1" id="verIndexDate">{{ freshness.latest_index_date or '—' }}</div>
+      <div class="text-muted small mt-1">Validated indices: <span id="verIndicesCount">{{ freshness.validated_indices_count or 0 }}</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card p-3 h-100">
+      <div class="text-muted small">Metadata (AUM / TER)</div>
+      <div class="fs-6 fw-semibold mt-1" id="verAumDate">{{ freshness.latest_aum_date or '—' }}</div>
+      <div class="text-muted small mt-1">TER date: <span id="verTerDate">{{ freshness.latest_ter_date or '—' }}</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Per-Source Latest Download Verification -->
+<div class="card p-3 mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Latest API Download Verification</h6>
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="refreshStatusBtn">Check Status</button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Source</th>
+          <th>Download Status</th>
+          <th>Records Inserted / Updated</th>
+          <th>Latest Observation Date</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody id="sourceVerificationBody">
+        {% set latest_sources = (freshness.latest_report or {}).get('sources', {}) %}
+        {% if latest_sources %}
+          {% for src_name, src_info in latest_sources.items() %}
+          <tr>
+            <td class="fw-semibold">{{ src_name }}</td>
+            <td>
+              <span class="badge {% if src_info.get('status') == 'Updated' %}bg-success-subtle text-success-emphasis{% elif src_info.get('status') == 'Update failed' %}bg-danger-subtle text-danger-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %}">
+                {{ src_info.get('status', 'Unknown') }}
+              </span>
+            </td>
+            <td>{{ src_info.get('inserted', src_info.get('updated_schemes', src_info.get('validated_indices', '—'))) }}</td>
+            <td>{{ src_info.get('latest_observation_date', '—') }}</td>
+            <td class="small text-muted">{{ src_info.get('error', src_info.get('message', 'Verified')) }}</td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="5" class="text-muted small">No sync report recorded yet. Click "Refresh All Data" above to download and verify.</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SQLite Sync Audit History -->
+<div class="card p-3 mb-3">
+  <h6 class="mb-2">Manual Refresh Audit Log (SQLite)</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Sync ID</th>
+          <th>Triggered By</th>
+          <th>Scope</th>
+          <th>Overall Status</th>
+          <th>AMFI Inserted</th>
+          <th>Latest NAV Date</th>
+          <th>Duration</th>
+          <th>Completed At</th>
+        </tr>
+      </thead>
+      <tbody id="syncHistoryBody">
+        {% if sync_history %}
+          {% for row in sync_history %}
+          <tr>
+            <td class="font-monospace small">{{ row.sync_id or '—' }}</td>
+            <td>{{ row.triggered_by }}</td>
+            <td>{{ row.source_filter }}</td>
+            <td>
+              <span class="badge {% if row.overall_status == 'Updated' %}bg-success-subtle text-success-emphasis{% elif row.overall_status == 'Update failed' %}bg-danger-subtle text-danger-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %}">
+                {{ row.overall_status }}
+              </span>
+            </td>
+            <td>{{ row.amfi_inserted }}</td>
+            <td>{{ row.amfi_latest_date or '—' }}</td>
+            <td>{{ row.duration_seconds ~ 's' if row.duration_seconds is not none else '—' }}</td>
+            <td class="small text-muted">{{ row.completed_at or '—' }}</td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="8" class="text-muted small">No manual sync runs logged in SQLite yet.</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Admin Account & Security (SQLite) -->
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-6">
+    <div class="card p-3 h-100">
+      <h6 class="mb-2">Change Admin Password</h6>
+      <form id="changePasswordForm">
+        <div class="mb-2">
+          <label class="form-label small">Current Password</label>
+          <input type="password" class="form-control form-control-sm" name="current_password" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small">New Password (min 6 chars)</label>
+          <input type="password" class="form-control form-control-sm" name="new_password" minlength="6" required>
+        </div>
+        <button type="submit" class="btn btn-outline-primary btn-sm mt-1">Update Password</button>
+        <div id="pwFeedback" class="small mt-2 d-none"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card p-3 h-100">
+      <h6 class="mb-2">Admin Accounts in SQLite ({{ admins|length }})</h6>
+      <div class="table-responsive mb-2">
+        <table class="table table-sm mb-0">
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Last Login</th>
+            </tr>
+          </thead>
+          <tbody id="adminListBody">
+            {% for a in admins %}
+            <tr>
+              <td class="fw-semibold">{{ a.username }}</td>
+              <td class="small">{{ a.email or '—' }}</td>
+              <td>{{ a.role }}</td>
+              <td class="small text-muted">{{ a.last_login_at or 'Never' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form id="createAdminForm" class="row g-2 mt-1">
+        <div class="col-3">
+          <input type="text" class="form-control form-control-sm" name="username" placeholder="Username" minlength="3" required>
+        </div>
+        <div class="col-4">
+          <input type="email" class="form-control form-control-sm" name="email" placeholder="Email">
+        </div>
+        <div class="col-3">
+          <input type="password" class="form-control form-control-sm" name="password" placeholder="Password" minlength="6" required>
+        </div>
+        <div class="col-2">
+          <button type="submit" class="btn btn-outline-secondary btn-sm w-100">Add</button>
+        </div>
+      </form>
+      <div id="addAdminFeedback" class="small mt-2 d-none"></div>
+    </div>
+  </div>
+</div>
+
+{% if user_reports %}
+<div class="card p-3">
+  <h6 class="mb-2">Recent User Issue Reports</h6>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Type</th>
+          <th>Query / Page</th>
+          <th>Details</th>
+          <th>Submitted</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in user_reports %}
+        <tr>
+          <td class="font-monospace small">{{ r.report_id }}</td>
+          <td>{{ r.report_type }}</td>
+          <td class="small">{{ r.fund_query or r.page or '—' }}</td>
+          <td class="small">{{ r.details }}</td>
+          <td class="small text-muted">{{ r.submitted_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  const progressBanner = document.getElementById('syncProgressBanner');
+  const feedbackBanner = document.getElementById('syncFeedbackBanner');
+  const triggerBtns = document.querySelectorAll('.sync-trigger-btn');
+  const refreshStatusBtn = document.getElementById('refreshStatusBtn');
+  let pollTimer = null;
+
+  function setBusy(busy) {
+    triggerBtns.forEach(btn => { btn.disabled = busy; });
+    if (progressBanner) {
+      progressBanner.classList.toggle('d-none', !busy);
+    }
+  }
+
+  function showFeedback(msg, type) {
+    if (!feedbackBanner) return;
+    feedbackBanner.className = `alert alert-${type} py-2 px-3 mt-3 mb-0 small`;
+    feedbackBanner.textContent = msg;
+    feedbackBanner.classList.remove('d-none');
+  }
+
+  function statusBadgeClass(status) {
+    if (status === 'Updated') return 'bg-success-subtle text-success-emphasis';
+    if (status === 'Update failed' || status === 'Partial update') return 'bg-danger-subtle text-danger-emphasis';
+    return 'bg-secondary-subtle text-secondary-emphasis';
+  }
+
+  function escapeHtml(val) {
+    const div = document.createElement('div');
+    div.textContent = val == null ? '' : String(val);
+    return div.innerHTML;
+  }
+
+  function renderStatus(data) {
+    const f = data.freshness || {};
+    document.getElementById('verOverallStatus').textContent = f.overall_status || 'Unknown';
+    document.getElementById('verCompletedAt').textContent = 'Last completed: ' + (f.latest_successful_update || 'Never');
+    document.getElementById('verNavDate').textContent = f.latest_nav_date || '—';
+    document.getElementById('verAnomalies').textContent = f.anomalies_count ?? 0;
+    document.getElementById('verIndexDate').textContent = f.latest_index_date || '—';
+    document.getElementById('verIndicesCount').textContent = f.validated_indices_count ?? 0;
+    document.getElementById('verAumDate').textContent = f.latest_aum_date || '—';
+    document.getElementById('verTerDate').textContent = f.latest_ter_date || '—';
+
+    const sources = (f.latest_report && f.latest_report.sources) || {};
+    const srcBody = document.getElementById('sourceVerificationBody');
+    const srcEntries = Object.entries(sources);
+    if (srcEntries.length === 0) {
+      srcBody.innerHTML = '<tr><td colspan="5" class="text-muted small">No sync report recorded yet.</td></tr>';
+    } else {
+      srcBody.innerHTML = srcEntries.map(([name, info]) => {
+        const st = info.status || 'Unknown';
+        const rec = info.inserted ?? info.updated_schemes ?? info.validated_indices ?? '—';
+        const dt = info.latest_observation_date || '—';
+        const detail = info.error || info.message || 'Verified';
+        return `<tr>
+          <td class="fw-semibold">${escapeHtml(name)}</td>
+          <td><span class="badge ${statusBadgeClass(st)}">${escapeHtml(st)}</span></td>
+          <td>${escapeHtml(rec)}</td>
+          <td>${escapeHtml(dt)}</td>
+          <td class="small text-muted">${escapeHtml(detail)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    const histBody = document.getElementById('syncHistoryBody');
+    const history = data.sync_history || [];
+    if (history.length === 0) {
+      histBody.innerHTML = '<tr><td colspan="8" class="text-muted small">No manual sync runs logged in SQLite yet.</td></tr>';
+    } else {
+      histBody.innerHTML = history.map(r => `<tr>
+        <td class="font-monospace small">${escapeHtml(r.sync_id || '—')}</td>
+        <td>${escapeHtml(r.triggered_by)}</td>
+        <td>${escapeHtml(r.source_filter)}</td>
+        <td><span class="badge ${statusBadgeClass(r.overall_status)}">${escapeHtml(r.overall_status)}</span></td>
+        <td>${escapeHtml(r.amfi_inserted)}</td>
+        <td>${escapeHtml(r.amfi_latest_date || '—')}</td>
+        <td>${r.duration_seconds != null ? escapeHtml(r.duration_seconds) + 's' : '—'}</td>
+        <td class="small text-muted">${escapeHtml(r.completed_at || '—')}</td>
+      </tr>`).join('');
+    }
+  }
+
+  async function pollStatus(notifyOnFinish) {
+    try {
+      const res = await fetch('/admin/api/status');
+      if (res.status === 401) {
+        window.location.href = '/admin/login';
+        return;
+      }
+      const data = await res.json();
+      renderStatus(data);
+      if (data.in_progress) {
+        setBusy(true);
+        pollTimer = setTimeout(() => pollStatus(true), 2000);
+      } else {
+        setBusy(false);
+        if (notifyOnFinish) {
+          if (data.last_error) {
+            showFeedback('Sync finished with error: ' + data.last_error, 'danger');
+          } else {
+            const st = (data.freshness && data.freshness.overall_status) || 'Completed';
+            showFeedback('Sync completed — Verification status: ' + st, st === 'Update failed' ? 'danger' : 'success');
+          }
+        }
+      }
+    } catch (err) {
+      setBusy(false);
+      showFeedback('Could not check sync status: ' + err.message, 'warning');
+    }
+  }
+
+  triggerBtns.forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const source = btn.dataset.source || 'all';
+      if (feedbackBanner) feedbackBanner.classList.add('d-none');
+      setBusy(true);
+      try {
+        const res = await fetch('/admin/api/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setBusy(false);
+          showFeedback(data.error || 'Failed to start refresh.', 'danger');
+          return;
+        }
+        if (pollTimer) clearTimeout(pollTimer);
+        pollTimer = setTimeout(() => pollStatus(true), 1500);
+      } catch (err) {
+        setBusy(false);
+        showFeedback('Request error: ' + err.message, 'danger');
+      }
+    });
+  });
+
+  if (refreshStatusBtn) {
+    refreshStatusBtn.addEventListener('click', () => pollStatus(false));
+  }
+
+  const pwForm = document.getElementById('changePasswordForm');
+  if (pwForm) {
+    pwForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(pwForm);
+      const fb = document.getElementById('pwFeedback');
+      const res = await fetch('/admin/api/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(fd.entries())),
+      });
+      const data = await res.json();
+      fb.className = `small mt-2 ${res.ok ? 'text-success' : 'text-danger'}`;
+      fb.textContent = data.message || data.error || 'Done';
+      fb.classList.remove('d-none');
+      if (res.ok) pwForm.reset();
+    });
+  }
+
+  const addForm = document.getElementById('createAdminForm');
+  if (addForm) {
+    addForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(addForm);
+      const fb = document.getElementById('addAdminFeedback');
+      const res = await fetch('/admin/api/admins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(fd.entries())),
+      });
+      const data = await res.json();
+      fb.className = `small mt-2 ${res.ok ? 'text-success' : 'text-danger'}`;
+      fb.textContent = res.ok ? `Added admin '${data.admin.username}'.` : (data.error || 'Failed');
+      fb.classList.remove('d-none');
+      if (res.ok) {
+        addForm.reset();
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td class="fw-semibold">${escapeHtml(data.admin.username)}</td><td class="small">${escapeHtml(data.admin.email || '—')}</td><td>${escapeHtml(data.admin.role)}</td><td class="small text-muted">Never</td>`;
+        document.getElementById('adminListBody').appendChild(tr);
+      }
+    });
+  }
+
+  if ({{ 'true' if in_progress else 'false' }}) {
+    pollTimer = setTimeout(() => pollStatus(true), 2000);
+  }
+})();
+</script>
+{% endblock %}
+

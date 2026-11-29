@@ -78,3 +78,9 @@ APP_VERSION = "1.0.0"
 SECRET_KEY = os.environ.get("MF_SECRET_KEY", "local-research-analytics-key-change-in-prod")
 DEBUG_MODE = os.environ.get("MF_DEBUG", "false").lower() == "true"
 
+# Admin authentication & SQLite store
+ADMIN_DB_PATH = Path(os.environ.get("MF_ADMIN_DB_PATH", str(DATA_DIR / "admin.db")))
+ADMIN_DEFAULT_USERNAME = os.environ.get("MF_ADMIN_USERNAME", "admin")
+ADMIN_DEFAULT_EMAIL = os.environ.get("MF_ADMIN_EMAIL", "chsubhashlabworks@gmail.com")
+ADMIN_DEFAULT_PASSWORD = os.environ.get("MF_ADMIN_PASSWORD", "vkradmin@2026")
+

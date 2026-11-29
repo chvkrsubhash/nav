@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Login — VKR Analysis{% endblock %}
+{% block page_title %}Admin Login{% endblock %}
+{% block page_subtitle %}Authenticate to manage manual API data synchronization &amp; verify downloads{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+  <div class="col-12 col-md-6 col-lg-5">
+    <div class="card p-4">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <span class="badge bg-primary-subtle text-primary-emphasis px-2 py-1">Admin Portal</span>
+        <span class="text-muted small">SQLite-backed authentication</span>
+      </div>
+      <h5 class="mb-1">Sign in to Admin Console</h5>
+      <p class="text-muted small mb-4">
+        Trigger manual AMFI NAV, scheme metadata, and index synchronization and verify downloaded records.
+      </p>
+
+      {% if error %}
+      <div class="alert alert-danger py-2 small" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('admin.login') }}" autocomplete="off">
+        <div class="mb-3">
+          <label for="adminUsername" class="form-label small fw-semibold">Username or Email</label>
+          <input
+            type="text"
+            class="form-control"
+            id="adminUsername"
+            name="username"
+            value="{{ username or '' }}"
+            placeholder="Enter username or admin email"
+            required
+            autofocus
+          >
+        </div>
+        <div class="mb-4">
+          <label for="adminPassword" class="form-label small fw-semibold">Password</label>
+          <input
+            type="password"
+            class="form-control"
+            id="adminPassword"
+            name="password"
+            placeholder="Enter password"
+            required
+          >
+        </div>
+        <button type="submit" class="btn btn-primary w-100 fw-semibold">
+          Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
